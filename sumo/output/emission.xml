@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-09-17T13:36:42.901180+05:30 by Eclipse SUMO GUI 1.27.1
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value=".\sumo\config\../network/ecotwin.net.xml"/>
+        <route-files value=".\sumo\config\../routes/ecotwin.rou.xml"/>
+    </input>
+
+    <output>
+        <emission-output value=".\sumo\config\../output/emission.xml"/>
+        <fcd-output value=".\sumo\config\../output/fcd.xml"/>
+        <summary-output value=".\sumo\config\../output/summary.xml"/>
+        <tripinfo-output value=".\sumo\config\../output/tripinfo.xml"/>
+    </output>
+
+    <time>
+        <begin value="0"/>
+        <end value="1000"/>
+        <step-length value="1.0"/>
+    </time>
+
+    <processing>
+        <time-to-teleport value="-1"/>
+    </processing>
+
+    <report>
+        <verbose value="true"/>
+        <duration-log.statistics value="true"/>
+    </report>
+
+    <random_number>
+        <seed value="42"/>
+    </random_number>
+
+</sumoConfiguration>
+-->
+
+<emission-export xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/emission_file.xsd">
+</emission-export>
+import xml.etree.ElementTree as ET
+
+tree = ET.parse("sumo/output/emission.xml")
+root = tree.getroot()
+
+total_co2 = 0.0
+
+for timestep in root.findall("timestep"):
+    for vehicle in timestep.findall("vehicle"):
+        total_co2 += float(vehicle.get("CO2_abs", 0))
+
+print("Total Carbon Emission (mg):", total_co2)
+print("Total Carbon Emission (g):", total_co2 / 1000)
+print("Total Carbon Emission (kg):", total_co2 / 1000000)

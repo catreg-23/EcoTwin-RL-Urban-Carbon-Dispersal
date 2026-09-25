@@ -1,0 +1,214 @@
+ /* ================================
+   EcoTwin Dashboard
+   ================================ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f4f7fb;
+  color: #1f2937;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Main dashboard */
+.dashboard {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.dashboard h1 {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.dashboard-subtitle {
+  text-align: center;
+  margin-bottom: 24px;
+  color: #64748b;
+  font-size: 16px;
+}
+
+/* Dashboard grid */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* Individual cards */
+.dashboard-card {
+  background: #ffffff;
+  border: 1px solid #dbe3ec;
+  border-radius: 14px;
+  padding: 20px;
+  min-height: 260px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.dashboard-card h2 {
+  margin: 0 0 18px;
+  text-align: center;
+  font-size: 20px;
+  color: #334155;
+}
+
+.dashboard-card p {
+  margin: 8px 0;
+  text-align: center;
+  font-size: 16px;
+}
+
+/* Map / visualization areas */
+.map-container,
+.vehicle-container,
+.traffic-container,
+.heatmap-container,
+.chart-container {
+  width: 100%;
+  min-height: 200px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 12px;
+}
+
+/* Metrics */
+.metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.metric-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.metric-label {
+  color: #64748b;
+}
+
+/* Simulation controls */
+.simulation-button {
+  display: block;
+  margin: 20px auto 10px;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.simulation-button:hover {
+  background: #1d4ed8;
+}
+
+.simulation-button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.simulation-status {
+  text-align: center;
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+/* Backend connection */
+.backend-status {
+  text-align: center;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.backend-status.connected {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.backend-status.disconnected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Charts */
+.chart {
+  width: 100%;
+  height: 220px;
+}
+
+/* Heatmap */
+.carbon-heatmap {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  min-height: 180px;
+}
+
+.heatmap-cell {
+  min-height: 45px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+/* Vehicle information */
+.vehicle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.vehicle-item {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .dashboard-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard {
+    padding: 12px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard h1 {
+    font-size: 24px;
+  }
+
+  .dashboard-card {
+    min-height: 220px;
+  }
+}

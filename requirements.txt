@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+websockets
+traci
+gymnasium
+numpy
+pandas
+matplotlib
+stable-baselines3
+torch
