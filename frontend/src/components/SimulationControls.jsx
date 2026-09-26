@@ -1,123 +1,123 @@
-import { useEffect, useState } from "react";
-
 import {
-  getHealth,
-  getSimulation,
   startSimulation,
   stopSimulation,
   resetSimulation,
   stepSimulation,
-} from "../services/api";
+} from "../services/api"
 
-function SimulationControls() {
-  const [status, setStatus] = useState("Stopped");
-  const [backend, setBackend] = useState("Checking...");
-  const [error, setError] = useState("");
+function SimulationControls({ data, onUpdate }) {
+  const running = data?.running ?? false
 
-  async function checkBackend() {
+  const handleStart = async () => {
     try {
-      await getHealth();
-      setBackend("Connected");
-    } catch (err) {
-      setBackend("Not connected");
-      setError(err.message);
-    }
-  }
+      await startSimulation()
 
-  async function handleStart() {
-    try {
-      setError("");
-
-      const data = await startSimulation();
-
-      setStatus(data.running ? "Running" : "Stopped");
-      setBackend("Connected");
-    } catch (err) {
-      setError(`Unable to start simulation: ${err.message}`);
-    }
-  }
-
-  async function handleStop() {
-    try {
-      setError("");
-
-      const data = await stopSimulation();
-
-      setStatus(data.running ? "Running" : "Stopped");
-    } catch (err) {
-      setError(`Unable to stop simulation: ${err.message}`);
-    }
-  }
-
-  async function handleReset() {
-    try {
-      setError("");
-
-      const data = await resetSimulation();
-
-      setStatus(data.running ? "Running" : "Stopped");
-      setBackend("Connected");
-    } catch (err) {
-      setError(`Unable to reset simulation: ${err.message}`);
-    }
-  }
-
-  async function handleStep() {
-    try {
-      setError("");
-
-      const data = await stepSimulation();
-
-      setStatus(data.running ? "Running" : "Stopped");
-    } catch (err) {
-      setError(`Unable to step simulation: ${err.message}`);
-    }
-  }
-
-  useEffect(() => {
-    checkBackend();
-
-    const timer = setInterval(async () => {
-      try {
-        const data = await getSimulation();
-
-        setBackend("Connected");
-        setStatus(data.running ? "Running" : "Stopped");
-      } catch {
-        setBackend("Not connected");
+      if (onUpdate) {
+        await onUpdate()
       }
-    }, 2000);
+    } catch (error) {
+      console.error("Start simulation error:", error)
+      alert(`Unable to start simulation: ${error.message}`)
+    }
+  }
 
-    return () => clearInterval(timer);
-  }, []);
+  const handleStop = async () => {
+    try {
+      await stopSimulation()
+
+      if (onUpdate) {
+        await onUpdate()
+      }
+    } catch (error) {
+      console.error("Stop simulation error:", error)
+      alert(`Unable to stop simulation: ${error.message}`)
+    }
+  }
+
+  const handleReset = async () => {
+    try {
+      await resetSimulation()
+
+      if (onUpdate) {
+        await onUpdate()
+      }
+    } catch (error) {
+      console.error("Reset simulation error:", error)
+      alert(`Unable to reset simulation: ${error.message}`)
+    }
+  }
+
+  const handleStep = async () => {
+    try {
+      await stepSimulation()
+
+      if (onUpdate) {
+        await onUpdate()
+      }
+    } catch (error) {
+      console.error("Step simulation error:", error)
+      alert(`Unable to step simulation: ${error.message}`)
+    }
+  }
 
   return (
-    <div className="simulation-controls">
-      <div className="button-row">
-        <button onClick={handleStart}>Start Simulation</button>
+    <div className="dashboard-card simulation-controls">
+      <h2>Simulation Controls</h2>
 
-        <button onClick={handleStop}>Stop</button>
+      <div className="control-buttons">
 
-        <button onClick={handleStep}>Step</button>
+        <button
+          onClick={handleStart}
+          disabled={running}
+        >
+          ▶️ Start
+        </button>
 
-        <button onClick={handleReset}>Reset</button>
+        <button
+          onClick={handleStop}
+          disabled={!running}
+        >
+          ⏹️ Stop
+        </button>
+
+        <button
+          onClick={handleStep}
+        >
+          ⏭️ Step
+        </button>
+
+        <button
+          onClick={handleReset}
+        >
+          ↻ Reset
+        </button>
+
       </div>
 
-      <p>
-        Status: <strong>{status}</strong>
-      </p>
-
-      <p>
-        Backend: <strong>{backend}</strong>
-      </p>
-
-      {error && (
-        <p className="error-message">
-          {error}
+      <div className="simulation-info">
+        <p>
+          Status:{" "}
+          <strong>
+            {data?.status ?? "stopped"}
+          </strong>
         </p>
-      )}
+
+        <p>
+          Simulation Step:{" "}
+          <strong>
+            {data?.step ?? 0}
+          </strong>
+        </p>
+
+        <p>
+          Simulation Time:{" "}
+          <strong>
+            {data?.time ?? 0}s
+          </strong>
+        </p>
+      </div>
     </div>
-  );
+  )
 }
 
-export default SimulationControls;
+export default SimulationControls

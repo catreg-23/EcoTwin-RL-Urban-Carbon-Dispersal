@@ -17,7 +17,7 @@ class Simulation:
     frontend API.
     """
 
-    def _init_(self) -> None:
+    def __init__(self) -> None:
         # ---------------------------------------------------------
         # Basic simulation state
         # ---------------------------------------------------------
