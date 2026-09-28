@@ -1,74 +1,42 @@
-const API_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "http://127.0.0.1:8000";
+
+async function request(url, options = {}) {
+  const response = await fetch(`${API_BASE_URL}${url}`, {
+    headers: {
+      "Content-Type": "application/json",
+    },
+    ...options,
+  });
+
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status}`);
+  }
+
+  return response.json();
+}
 
 export async function getHealth() {
-  const response = await fetch(
-    `${API_URL}`/health
-  );
-
-  if (!response.ok) {
-    throw new Error("Backend health check failed");
-  }
-
-  return response.json();
+  return request("/health");
 }
-
 
 export async function getSimulation() {
-  const response = await fetch(
-    `${API_URL}`/simulation
-  );
-
-  if (!response.ok) {
-    throw new Error("Unable to get simulation");
-  }
-
-  return response.json();
+  return request("/simulation");
 }
-
 
 export async function startSimulation() {
-  const response = await fetch(
-    `${API_URL}`/simulation/start,
-    {
-      method: "POST"
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Unable to start simulation");
-  }
-
-  return response.json();
+  return request("/simulation/start", {
+    method: "POST",
+  });
 }
-
 
 export async function stopSimulation() {
-  const response = await fetch(
-    `${API_URL}`/simulation/stop,
-    {
-      method: "POST"
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Unable to stop simulation");
-  }
-
-  return response.json();
+  return request("/simulation/stop", {
+    method: "POST",
+  });
 }
 
-
 export async function resetSimulation() {
-  const response = await fetch(
-    `${API_URL}`/simulation/reset,
-    {
-      method: "POST"
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Unable to reset simulation");
-  }
-
-  return response.json();
+  return request("/simulation/reset", {
+    method: "POST",
+  });
 }

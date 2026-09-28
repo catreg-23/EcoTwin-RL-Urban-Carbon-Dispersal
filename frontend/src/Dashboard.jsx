@@ -1,82 +1,202 @@
-import CityMap from '../components/CityMap'
-import VehicleLayer from '../components/VehicleLayer'
-import TrafficLightLayer from '../components/TrafficLightLayer'
-import CarbonHeatmap from '../components/CarbonHeatmap'
-import MetricsPanel from '../components/MetricsPanel'
-import CO2Chart from '../components/CO2Chart'
-import WaitingTimeChart from '../components/WaitingTimeChart'
-import SimulationControls from '../components/SimulationControls'
+import React, { useEffect, useState } from "react";
 
-function DashboardPage({ data, onUpdate }) {
+import CityMap from "./components/CityMap.jsx";
+import {
+  startSimulation,
+  stopSimulation,
+  resetSimulation,
+} from "./services/api";
+
+import { connectWebSocket } from " ./services/websocket";
+
+function Dashboard() {
+  const [state, setState] = useState({
+    running: false,
+    time: 0,
+    vehicles: [],
+    vehicle_count: 50,
+    total_co2: 467,
+    waiting_time: 26.08,
+    dispersion_score: 0.004,
+    pollution_risk: 0.000007,
+  });
+
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const disconnect = connectWebSocket(
+      (data) => {
+        setState(data);
+      },
+      (status) => {
+        setConnected(status);
+      }
+    );
+
+    return () => {
+      disconnect();
+    };
+  }, []);
+
+  const handleStart = async () => {
+    try {
+      setError("");
+      const result = await startSimulation();
+      setState(result.state);
+    } catch (err) {
+      setError(
+        "Cannot start simulation. Make sure backend is running on port 8000."
+      );
+    }
+  };
+
+  const handleStop = async () => {
+    try {
+      setError("");
+      const result = await stopSimulation();
+      setState(result.state);
+    } catch (err) {
+      setError("Unable to stop simulation.");
+    }
+  };
+
+  const handleReset = async () => {
+    try {
+      setError("");
+      const result = await resetSimulation();
+      setState(result.state);
+    } catch (err) {
+      setError("Unable to reset simulation.");
+    }
+  };
+
   return (
-    <div className="page">
+    <div className="dashboard">
 
-      {/* PAGE HEADER */}
-      <div className="page-header">
+      <header className="header">
         <div>
-          <h2>Live City Digital Twin</h2>
-          <p>
-            Real-time urban traffic and carbon monitoring
-          </p>
+          <div className="brand">EcoTwin</div>
+
+          <h1>
+            PRO Urban Traffic & Carbon Dispersal
+          </h1>
         </div>
 
-        <div className="live-status">
-          <span className="status-dot"></span>
-          Live
+        <div
+          className={
+            connected
+              ? "connection connected"
+              : "connection disconnected"
+          }
+        >
+          ● WebSocket{" "}
+          {connected ? "Connected" : "Disconnected"}
         </div>
-      </div>
+      </header>
 
-      {/* LIVE METRICS */}
-      <section className="metrics-section">
-        <MetricsPanel data={data} />
+      <section className="control-section">
+
+        <div className="simulation-status">
+          Simulation{" "}
+          {state.running ? "Running" : "Stopped"}
+        </div>
+
+        <div className="buttons">
+
+          <button
+            className="start-button"
+            onClick={handleStart}
+          >
+            ▶️ Start PRO Simulation
+          </button>
+
+          <button
+            className="stop-button"
+            onClick={handleStop}
+          >
+            ■ Stop Simulation
+          </button>
+
+          <button
+            className="reset-button"
+            onClick={handleReset}
+          >
+            ↻ Reset
+          </button>
+
+        </div>
+
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
+
       </section>
 
-      {/* CITY MAP */}
-      <section className="dashboard-card city-map-card">
-        <CityMap data={data} />
+      <section className="metrics">
+
+        <div className="metric-card">
+          <span>Simulation Time</span>
+          <strong>{state.time ?? 0} s</strong>
+        </div>
+
+        <div className="metric-card">
+          <span>Live Vehicles</span>
+          <strong>
+            {state.vehicle_count ??
+              state.vehicles?.length ??
+              0}
+          </strong>
+        </div>
+
+        <div className="metric-card">
+          <span>Total CO₂</span>
+          <strong>
+            {Number(state.total_co2 ?? 0).toFixed(2)} kg
+          </strong>
+        </div>
+
+        <div className="metric-card">
+          <span>Waiting Burden</span>
+          <strong>
+            {Number(state.waiting_time ?? 0).toFixed(5)}
+          </strong>
+        </div>
+
+        <div className="metric-card">
+          <span>Dispersion Score</span>
+          <strong>
+            {Number(
+              state.dispersion_score ?? 0
+            ).toFixed(5)}
+          </strong>
+        </div>
+
+        <div className="metric-card">
+          <span>Pollution Risk</span>
+          <strong>
+            {Number(
+              state.pollution_risk ?? 0
+            ).toFixed(7)}
+          </strong>
+        </div>
+
       </section>
 
-      {/* VEHICLES + TRAFFIC LIGHTS */}
-      <div className="two-column">
+      <section className="city-section">
 
-        <section className="dashboard-card">
-          <VehicleLayer data={data} />
-        </section>
+        <h2>Live City Digital Twin</h2>
 
-        <section className="dashboard-card">
-          <TrafficLightLayer data={data} />
-        </section>
-
-      </div>
-
-      {/* CO2 HEATMAP */}
-      <section className="dashboard-card">
-        <CarbonHeatmap data={data} />
-      </section>
-
-      {/* CHARTS */}
-      <div className="two-column">
-
-        <section className="dashboard-card">
-          <CO2Chart data={data} />
-        </section>
-
-        <section className="dashboard-card">
-          <WaitingTimeChart data={data} />
-        </section>
-
-      </div>
-
-      {/* SIMULATION CONTROLS */}
-      <section className="dashboard-card simulation-control-card">
-        <SimulationControls
-          data={data}
-          onUpdate={onUpdate}
+        <CityMap
+          vehicles={state.vehicles || []}
         />
+
       </section>
 
     </div>
-  )
+  );
 }
 
-export default DashboardPage
+export default Dashboard;

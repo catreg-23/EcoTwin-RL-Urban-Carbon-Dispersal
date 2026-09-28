@@ -1,147 +1,168 @@
+from __future__ import annotations
+
 import asyncio
 import random
-from typing import Dict, List
+from typing import Any
 
 
 class Simulation:
-    def _init_(self):
+    def __init__(self) -> None:
         self.running = False
         self.step = 0
-        self.time = 0
+        self.time = 0.0
 
-        self.vehicle_count = 59
-        self.moving_vehicles = 42
-        self.stopped_vehicles = 17
+        self.vehicle_count = 50
+        self.total_co2 = 467.0
+        self.waiting_time = 26.08
+        self.hotspot_level = 0.004
+        self.pollution_risk = 0.000007
 
-        self.total_co2 = 467.59
-        self.waiting_time = 2562247
-        self.dispersion_score = 0.584
-        self.pollution_peak = 90895.37
+        self.vehicles: list[dict[str, Any]] = []
 
-        self.co2_history: List[float] = []
-        self.waiting_history: List[float] = []
-        self.time_history: List[int] = []
+        self._task: asyncio.Task | None = None
 
-        self.max_history = 30
+        self._create_vehicles()
 
-        self._task = None
+    def _create_vehicles(self) -> None:
+        self.vehicles = []
 
-    def get_state(self) -> Dict:
-        return {
-            "status": "running" if self.running else "stopped",
-            "running": self.running,
-            "step": self.step,
-            "time": self.time,
+        directions = [
+            "east",
+            "west",
+            "north",
+            "south",
+        ]
 
-            "vehicles": self.vehicle_count,
-            "vehicle_count": self.vehicle_count,
-            "moving_vehicles": self.moving_vehicles,
-            "stopped_vehicles": self.stopped_vehicles,
+        for i in range(self.vehicle_count):
+            direction = directions[i % len(directions)]
 
-            "total_co2": round(self.total_co2, 2),
-            "waiting_time": round(self.waiting_time, 2),
-            "hotspot_level": round(self.dispersion_score, 3),
-            "dispersion_score": round(self.dispersion_score, 3),
-            "pollution_peak": round(self.pollution_peak, 2),
+            if direction == "east":
+                x = random.uniform(0, 10)
+                y = random.uniform(35, 65)
 
-            "co2_history": self.co2_history,
-            "waiting_history": self.waiting_history,
-            "time_history": self.time_history,
-        }
+            elif direction == "west":
+                x = random.uniform(90, 100)
+                y = random.uniform(35, 65)
 
-    async def update_loop(self):
-        while self.running:
-            self.step += 1
-            self.time += 1
+            elif direction == "north":
+                x = random.uniform(35, 65)
+                y = random.uniform(0, 10)
 
-            # Demo live simulation values.
-            # Later this can be replaced by actual SUMO values.
-            self.vehicle_count = max(
-                20,
-                59 + random.randint(-3, 3)
+            else:
+                x = random.uniform(35, 65)
+                y = random.uniform(90, 100)
+
+            self.vehicles.append(
+                {
+                    "id": f"vehicle-{i + 1}",
+                    "x": x,
+                    "y": y,
+                    "direction": direction,
+                    "speed": random.uniform(0.35, 0.75),
+                }
             )
 
-            self.moving_vehicles = max(
-                0,
-                min(
-                    self.vehicle_count,
-                    self.vehicle_count - random.randint(10, 20)
-                )
-            )
-
-            self.stopped_vehicles = (
-                self.vehicle_count - self.moving_vehicles
-            )
-
-            self.total_co2 += random.uniform(-1.5, 2.5)
-
-            self.waiting_time += random.uniform(
-                -5000,
-                12000
-            )
-
-            self.dispersion_score = max(
-                0.1,
-                min(
-                    1.0,
-                    self.dispersion_score
-                    + random.uniform(-0.02, 0.02)
-                )
-            )
-
-            self.pollution_peak = max(
-                1000,
-                self.pollution_peak
-                + random.uniform(-500, 700)
-            )
-
-            self.co2_history.append(self.total_co2)
-            self.waiting_history.append(self.waiting_time)
-            self.time_history.append(self.time)
-
-            if len(self.co2_history) > self.max_history:
-                self.co2_history.pop(0)
-
-            if len(self.waiting_history) > self.max_history:
-                self.waiting_history.pop(0)
-
-            if len(self.time_history) > self.max_history:
-                self.time_history.pop(0)
-
-            await asyncio.sleep(1)
-
-    async def start(self):
+    async def start(self) -> None:
         if self.running:
             return
 
         self.running = True
 
-        self._task = asyncio.create_task(
-            self.update_loop()
-        )
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._simulation_loop())
 
-    async def stop(self):
+    async def stop(self) -> None:
         self.running = False
 
-        if self._task:
-            self._task.cancel()
-            self._task = None
-
-    async def reset(self):
-        await self.stop()
-
+    async def reset(self) -> None:
+        self.running = False
         self.step = 0
-        self.time = 0
+        self.time = 0.0
+        self.total_co2 = 467.0
+        self.waiting_time = 26.08
+        self.hotspot_level = 0.004
+        self.pollution_risk = 0.000007
 
-        self.vehicle_count = 59
-        self.moving_vehicles = 42
-        self.stopped_vehicles = 17
+        self._create_vehicles()
 
-        self.total_co2 = 467.59
-        self.waiting_time = 2562247
-        self.dispersion_score = 0.584
-        self.pollution_peak = 90895.37
+    async def step_once(self) -> None:
+        self._move_vehicles()
+        self._update_metrics()
 
-        self.co2_history = []
-        self.waiting_history = []
-        self.time_history = []
+        self.step += 1
+        self.time = round(self.step * 0.5, 2)
+
+    def _move_vehicles(self) -> None:
+        for vehicle in self.vehicles:
+            speed = vehicle["speed"]
+            direction = vehicle["direction"]
+
+            if direction == "east":
+                vehicle["x"] += speed
+
+                if vehicle["x"] > 100:
+                    vehicle["x"] = 0
+
+            elif direction == "west":
+                vehicle["x"] -= speed
+
+                if vehicle["x"] < 0:
+                    vehicle["x"] = 100
+
+            elif direction == "north":
+                vehicle["y"] -= speed
+
+                if vehicle["y"] < 0:
+                    vehicle["y"] = 100
+
+            elif direction == "south":
+                vehicle["y"] += speed
+
+                if vehicle["y"] > 100:
+                    vehicle["y"] = 0
+
+    def _update_metrics(self) -> None:
+        self.total_co2 = round(
+            467.0 + self.step * 0.18,
+            2,
+        )
+
+        self.waiting_time = round(
+            26.08 + (self.step % 20) * 0.12,
+            5,
+        )
+
+        self.hotspot_level = round(
+            0.004 + (self.step % 30) * 0.0001,
+            5,
+        )
+
+        self.pollution_risk = round(
+            0.000007 + (self.step % 50) * 0.0000001,
+            8,
+        )
+
+    async def _simulation_loop(self) -> None:
+        while self.running:
+            await self.step_once()
+            await asyncio.sleep(0.5)
+
+    def get_state(self) -> dict[str, Any]:
+        return {
+            "status": "running" if self.running else "stopped",
+            "running": self.running,
+            "step": self.step,
+            "time": self.time,
+            "vehicles": self.vehicles,
+            "vehicle_count": len(self.vehicles),
+            "moving_vehicles": len(self.vehicles),
+            "stopped_vehicles": 0,
+            "total_co2": self.total_co2,
+            "waiting_time": self.waiting_time,
+            "hotspot_level": self.hotspot_level,
+            "dispersion_score": self.hotspot_level,
+            "pollution_risk": self.pollution_risk,
+        }
+
+
+simulation = Simulation()
