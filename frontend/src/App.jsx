@@ -1,267 +1,238 @@
-import { useEffect, useState } from 'react'
-import './App.css'
+import React, {
+  useEffect,
+  useState
+} from "react";
 
-import CityMap from './components/CityMap'
-import VehicleLayer from './components/VehicleLayer'
-import TrafficLightLayer from './components/TrafficLightLayer'
-import CarbonHeatmap from './components/CarbonHeatmap'
-import MetricsPanel from './components/MetricsPanel'
-import CO2Chart from './components/CO2Chart'
-import WaitingTimeChart from './components/WaitingTimeChart'
-import SimulationControls from './components/SimulationControls'
+import CityMap from "./components/CityMap";
+import MetricsPanel from "./components/MetricsPanel";
+import SimulationControls from "./components/SimulationControls";
+import CO2Chart from "./components/CO2Chart";
+import WaitingTimeChart from "./components/WaitingTimeChart";
 
-const API_URL = 'http://127.0.0.1:8000'
+import {
+  startSimulation,
+  stopSimulation,
+  resetSimulation,
+  getSimulation
+} from "./services/api";
 
-function App() {
+import {
+  connectWebSocket
+} from "./services/websocket";
+
+
+const initialData = {
+  status: "stopped",
+  running: false,
+  time: 0,
+
+  vehicle_count: 59,
+
+  total_co2: 467.59,
+
+  waiting_time: 2562247,
+
+  dispersion_score: 0.584,
+
+  pollution_peak: 90895.37,
+
+  co2_history: [],
+
+  waiting_history: []
+};
+
+
+export default function App() {
+
+  const [data, setData] =
+    useState(initialData);
 
   const [backendConnected, setBackendConnected] =
-    useState(false)
+    useState(false);
 
-  const [simulationState, setSimulationState] =
-    useState({
-      status: 'stopped',
-      running: false,
-      step: 0,
-      time: 0,
-      vehicle_count: 0,
-      moving_vehicles: 0,
-      stopped_vehicles: 0,
-      total_co2: 0,
-      waiting_time: 0,
-      average_waiting_time: 0,
-      hotspot_level: 0,
-      average_speed: 0,
-      total_distance: 0,
-      vehicles: [],
-      co2_history: [],
-      waiting_history: [],
-    })
+  const [websocketConnected, setWebsocketConnected] =
+    useState(false);
 
-  // ---------------------------------------------------------
-  // GET BACKEND STATE
-  // ---------------------------------------------------------
 
-  const fetchSimulation = async () => {
+  useEffect(() => {
 
+    getSimulation()
+      .then((result) => {
+        setData(result);
+        setBackendConnected(true);
+      })
+      .catch(() => {
+        setBackendConnected(false);
+      });
+
+
+    const disconnect =
+      connectWebSocket(
+        (newData) => {
+          setData(newData);
+          setBackendConnected(true);
+        },
+
+        (connected) => {
+          setWebsocketConnected(connected);
+        }
+      );
+
+
+    return () => {
+      disconnect();
+    };
+
+  }, []);
+
+
+  async function handleStart() {
     try {
+      const result =
+        await startSimulation();
 
-      const response = await fetch(
-        `${API_URL}/simulation`
-      )
-
-      if (!response.ok) {
-        throw new Error(
-          `HTTP ${response.status}`
-        )
+      if (result.state) {
+        setData(result.state);
       }
 
-      const data = await response.json()
-
-      setSimulationState(data)
-      setBackendConnected(true)
-
     } catch (error) {
-
-      console.error(
-        'Backend connection error:',
-        error
-      )
-
-      setBackendConnected(false)
+      console.error(error);
+      alert(
+        "Unable to start simulation. Make sure backend is running on port 8000."
+      );
     }
   }
 
-  // ---------------------------------------------------------
-  // CHECK BACKEND + REFRESH DATA
-  // ---------------------------------------------------------
 
-  useEffect(() => {
+  async function handleStop() {
+    try {
+      const result =
+        await stopSimulation();
 
-    fetchSimulation()
+      if (result.state) {
+        setData(result.state);
+      }
 
-    const timer = setInterval(
-      fetchSimulation,
-      1000
-    )
-
-    return () => {
-      clearInterval(timer)
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-  }, [])
 
-  // ---------------------------------------------------------
-  // AUTOMATIC SIMULATION UPDATE
-  // ---------------------------------------------------------
+  async function handleReset() {
+    try {
+      const result =
+        await resetSimulation();
 
-  useEffect(() => {
+      if (result.state) {
+        setData(result.state);
+      }
 
-    if (!simulationState.running) {
-      return
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-    const timer = setInterval(
-      async () => {
-
-        try {
-
-          const response = await fetch(
-            `${API_URL}/simulation/step`,
-            {
-              method: 'POST',
-            }
-          )
-
-          if (!response.ok) {
-            throw new Error(
-              `Step failed: HTTP ${response.status}`
-            )
-          }
-
-          const data = await response.json()
-
-          setSimulationState(data)
-
-        } catch (error) {
-
-          console.error(
-            'Simulation step error:',
-            error
-          )
-        }
-
-      },
-      1000
-    )
-
-    return () => {
-      clearInterval(timer)
-    }
-
-  }, [simulationState.running])
 
   return (
+    <div className="dashboard">
 
-    <div className="app">
+      <header className="dashboard-header">
 
-      <header className="app-header">
+        <div>
+          <div className="brand">
+            EcoTwin
+          </div>
 
-        <h1>
-          EcoTwin Urban Traffic & Carbon Dashboard
-        </h1>
+          <h1>
+            PPO Urban Traffic & Carbon
+            Dispersal Dashboard
+          </h1>
+        </div>
 
-        <p>
-          Real-time traffic, vehicle,
-          waiting-time and CO₂ monitoring
-        </p>
+
+        <div className="status-area">
+
+          <span
+            className={
+              backendConnected
+                ? "status connected"
+                : "status disconnected"
+            }
+          >
+            Backend:{" "}
+            {backendConnected
+              ? "Connected"
+              : "Disconnected"}
+          </span>
+
+
+          <span
+            className={
+              websocketConnected
+                ? "status connected"
+                : "status disconnected"
+            }
+          >
+            WebSocket:{" "}
+            {websocketConnected
+              ? "Connected"
+              : "Disconnected"}
+          </span>
+
+
+          <span
+            className={
+              data.running
+                ? "status running"
+                : "status stopped"
+            }
+          >
+            Simulation:{" "}
+            {data.running
+              ? "Running"
+              : "Stopped"}
+          </span>
+
+        </div>
 
       </header>
 
-      <main className="dashboard-grid">
 
-        <section className="dashboard-card">
-          <CityMap
-            data={simulationState}
-          />
-        </section>
+      <SimulationControls
+        running={data.running}
+        onStart={handleStart}
+        onStop={handleStop}
+        onReset={handleReset}
+      />
 
-        <section className="dashboard-card">
-          <VehicleLayer
-            data={simulationState}
-          />
-        </section>
 
-        <section className="dashboard-card">
-          <TrafficLightLayer
-            data={simulationState}
-          />
-        </section>
+      <MetricsPanel data={data} />
 
-        <section className="dashboard-card">
-          <CarbonHeatmap
-            data={simulationState}
-          />
-        </section>
 
-        <section className="dashboard-card">
-          <MetricsPanel
-            data={simulationState}
-          />
-        </section>
+      <CityMap
+        running={data.running}
+      />
 
-        <section className="dashboard-card">
-          <CO2Chart
-            data={simulationState}
-          />
-        </section>
 
-        <section className="dashboard-card">
-          <WaitingTimeChart
-            data={simulationState}
-          />
-        </section>
+      <div className="charts-grid">
 
-        <section className="dashboard-card">
-          <SimulationControls
-            data={simulationState}
-            onUpdate={fetchSimulation}
-          />
-        </section>
+        <CO2Chart
+          history={data.co2_history}
+        />
 
-        <section className="dashboard-card">
+        <WaitingTimeChart
+          history={data.waiting_history}
+        />
 
-          <h2>
-            Simulation Status
-          </h2>
+      </div>
 
-          <p>
-            Status:{' '}
 
-            <strong>
-              {simulationState.status}
-            </strong>
-          </p>
-
-          <p>
-            Backend:{' '}
-
-            <strong>
-              {backendConnected
-                ? 'Connected'
-                : 'Not connected'}
-            </strong>
-          </p>
-
-          <p>
-            Simulation Step:{' '}
-
-            <strong>
-              {simulationState.step}
-            </strong>
-          </p>
-
-          <p>
-            Vehicles:{' '}
-
-            <strong>
-              {simulationState.vehicle_count}
-            </strong>
-          </p>
-
-          <p>
-            CO₂:{' '}
-
-            <strong>
-              {simulationState.total_co2.toFixed(2)} kg
-            </strong>
-          </p>
-
-        </section>
-
-      </main>
+      <footer>
+        EcoTwin Urban Carbon Dispersal
+        · Live Digital Twin
+      </footer>
 
     </div>
-  )
+  );
 }
-
-export default App;

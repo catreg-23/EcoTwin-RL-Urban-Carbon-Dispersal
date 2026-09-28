@@ -1,41 +1,57 @@
-function CO2Chart({ data }) {
-  const history = data?.co2_history ?? []
+import React from "react";
 
-  const values = history.slice(-10)
+export default function CO2Chart({
+  history
+}) {
+  const values =
+    history.length > 0
+      ? history
+      : [467, 467, 468, 468, 469];
 
-  const maxCO2 = Math.max(
-    ...values.map((item) => item.co2),
-    1
-  )
+  const max = Math.max(...values, 500);
+  const min = Math.min(...values, 0);
+
+  const points = values
+    .map((value, index) => {
+      const x =
+        values.length === 1
+          ? 50
+          : (index / (values.length - 1)) * 100;
+
+      const y =
+        95 -
+        ((value - min) /
+          (max - min || 1)) *
+          85;
+
+      return `${x}`,`${y}`;
+    })
+    .join(" ");
 
   return (
-    <div className="dashboard-card">
-      <h2>CO₂ Emissions</h2>
+    <div className="chart-card">
 
-      <div className="chart-area">
-        {values.length === 0 ? (
-          <p>No CO₂ data yet</p>
-        ) : (
-          values.map((item, index) => (
-            <div
-              className="chart-bar"
-              key={index}
-              style={{
-                height: `${(item.co2 / maxCO2) * 100}%`,
-              }}
-              title={`Step ${item.time}: ${item.co2} kg`}
-            />
-          ))
-        )}
+      <h2>Live CO₂</h2>
+
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="chart"
+      >
+        <polyline
+          points={points}
+          fill="none"
+          stroke="#35d9ff"
+          strokeWidth="1.5"
+        />
+      </svg>
+
+      <div className="chart-value">
+        {values[
+          values.length - 1
+        ].toFixed(2)} kg
       </div>
 
-      <p>CO₂ emissions over simulation time</p>
-
-      <strong>
-        Current: {(data?.total_co2 ?? 0).toFixed(2)} kg
-      </strong>
     </div>
-  )
+  );
 }
-
-export default CO2Chart

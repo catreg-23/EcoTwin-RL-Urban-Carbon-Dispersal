@@ -1,64 +1,387 @@
+/* =========================================================
+   ECOTWIN - PPO URBAN TRAFFIC & CARBON DASHBOARD
+   ========================================================= */
+
 * {
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#root {
   margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f4f6f8;
+  min-height: 100%;
+  width: 100%;
 }
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(circle at top left, #162447 0%, #080d18 38%, #050811 100%);
+  color: #ffffff;
+}
+
+/* =========================================================
+   MAIN APP
+   ========================================================= */
 
 .app {
   min-height: 100vh;
   padding: 24px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(12, 24, 48, 0.98),
+      rgba(4, 8, 18, 0.98)
+    );
 }
+
+/* =========================================================
+   HEADER
+   ========================================================= */
 
 .app-header {
-  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+  padding: 20px 24px;
+  border: 1px solid rgba(75, 125, 220, 0.25);
+  border-radius: 16px;
+  background: rgba(12, 21, 40, 0.9);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.35);
 }
 
-.app-header h1 {
+.header-title h1 {
   margin: 0;
   font-size: 28px;
+  font-weight: 700;
+  color: #eaf3ff;
 }
 
-.app-header p {
-  margin: 8px 0 0;
-  color: #666;
+.header-title p {
+  margin: 7px 0 0;
+  color: #8fa7c9;
+  font-size: 14px;
 }
+
+.header-status {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.status-pill {
+  padding: 9px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-connected {
+  color: #72ffb0;
+  background: rgba(40, 190, 110, 0.12);
+  border: 1px solid rgba(40, 190, 110, 0.3);
+}
+
+.status-disconnected {
+  color: #ff7777;
+  background: rgba(255, 70, 70, 0.12);
+  border: 1px solid rgba(255, 70, 70, 0.3);
+}
+
+.status-running {
+  color: #70d9ff;
+  background: rgba(40, 160, 255, 0.12);
+  border: 1px solid rgba(40, 160, 255, 0.3);
+}
+
+.status-stopped {
+  color: #ff8585;
+  background: rgba(255, 70, 70, 0.12);
+  border: 1px solid rgba(255, 70, 70, 0.3);
+}
+
+/* =========================================================
+   CONTROL AREA
+   ========================================================= */
+
+.control-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(10, 18, 35, 0.9);
+  border: 1px solid rgba(70, 110, 190, 0.25);
+}
+
+.control-bar button {
+  border: none;
+  border-radius: 9px;
+  padding: 11px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.control-bar button:hover {
+  transform: translateY(-1px);
+}
+
+.start-button {
+  background: #18243d;
+  color: #ffffff;
+  border: 1px solid #30476f !important;
+}
+
+.stop-button {
+  background: transparent;
+  color: #8fa7c9;
+}
+
+/* =========================================================
+   METRIC CARDS
+   ========================================================= */
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.metric-card {
+  min-height: 115px;
+  padding: 18px;
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(17, 35, 68, 0.95),
+      rgba(8, 17, 34, 0.95)
+    );
+  border: 1px solid rgba(75, 130, 220, 0.25);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+}
+
+.metric-card-wide {
+  grid-column: span 1;
+}
+
+.metric-title {
+  color: #8da7cb;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.metric-value {
+  color: #f5f9ff;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.metric-unit {
+  color: #91a7c5;
+  font-size: 13px;
+  margin-left: 4px;
+}
+
+/* =========================================================
+   MAIN DASHBOARD GRID
+   ========================================================= */
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, minmax(220px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
   width: 100%;
 }
 
+/* =========================================================
+   DASHBOARD CARD
+   ========================================================= */
+
 .dashboard-card {
   min-width: 0;
-  min-height: 220px;
   padding: 20px;
-  background: white;
-  border: 1px solid #d9dee5;
-  border-radius: 12px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(14, 26, 49, 0.96),
+      rgba(7, 14, 28, 0.96)
+    );
+  border: 1px solid rgba(70, 115, 190, 0.25);
+  border-radius: 16px;
   overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
 .dashboard-card h2 {
-  margin-top: 0;
+  margin: 0 0 16px;
+  color: #dcecff;
+  font-size: 19px;
+}
+
+.dashboard-card p {
+  color: #9db0ca;
+}
+
+/* =========================================================
+   CITY MAP
+   ========================================================= */
+
+.map-card {
+  grid-column: 1 / -1;
+  min-height: 480px;
+}
+
+.map-title {
+  text-align: center;
+  margin-bottom: 15px;
+  color: #b9d4ff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.map-container {
+  position: relative;
+  width: 100%;
+  min-height: 400px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #08101f;
+}
+
+/* =========================================================
+   CHARTS
+   ========================================================= */
+
+.chart-card {
+  min-height: 330px;
+}
+
+.chart-area {
+  width: 100%;
+  min-height: 240px;
+  overflow: hidden;
+}
+
+/* =========================================================
+   STATUS CARD
+   ========================================================= */
+
+.status-card {
+  min-height: 260px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(120, 150, 190, 0.12);
+}
+
+.status-row:last-child {
+  border-bottom: none;
+}
+
+.status-label {
+  color: #8298b7;
+}
+
+.status-value {
+  color: #eaf3ff;
+  font-weight: 700;
+}
+
+/* =========================================================
+   EXISTING COMPONENT SUPPORT
+   ========================================================= */
+
+.dashboard-card canvas {
+  max-width: 100%;
+}
+
+.dashboard-card svg {
+  max-width: 100%;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1200px) {
+  .metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
+  .app {
+    padding: 15px;
+  }
+
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-status {
+    justify-content: flex-start;
+  }
+
   .dashboard-grid {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .map-card {
+    grid-column: auto;
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
+  .app {
+    padding: 10px;
+  }
+
+  .header-title h1 {
+    font-size: 21px;
+  }
+
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
   .dashboard-grid {
     grid-template-columns: 1fr;
-    grid-template-rows: auto;
+  }
+
+  .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .control-bar button {
+    width: 100%;
+  }
+
+  .map-card {
+    min-height: 350px;
+  }
+
+  .map-container {
+    min-height: 280px;
   }
 }

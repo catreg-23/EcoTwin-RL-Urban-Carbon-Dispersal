@@ -1,41 +1,53 @@
-function WaitingTimeChart({ data }) {
-  const history = data?.waiting_history ?? []
+import React from "react";
 
-  const values = history.slice(-10)
+export default function WaitingTimeChart({
+  history
+}) {
+  const values =
+    history.length > 0
+      ? history
+      : [2562247, 2562247];
 
-  const maxWaiting = Math.max(
-    ...values.map((item) => item.waiting),
-    1
-  )
+  const max = Math.max(...values, 1);
+
+  const points = values
+    .map((value, index) => {
+      const x =
+        values.length === 1
+          ? 50
+          : (index / (values.length - 1)) * 100;
+
+      const y =
+        95 - (value / max) * 85;
+
+      return `${x}`,`${y}`;
+    })
+    .join(" ");
 
   return (
-    <div className="dashboard-card">
-      <h2>Waiting Time</h2>
+    <div className="chart-card">
 
-      <div className="waiting-chart">
-        {values.length === 0 ? (
-          <p>No waiting-time data yet</p>
-        ) : (
-          values.map((item, index) => (
-            <div
-              className="waiting-bar"
-              key={index}
-              style={{
-                height: `${(item.waiting / maxWaiting) * 100}%`,
-              }}
-              title={`Step ${item.time}: ${item.waiting.toFixed(2)} s`}
-            />
-          ))
+      <h2>Waiting-Time Burden</h2>
+
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="chart"
+      >
+        <polyline
+          points={points}
+          fill="none"
+          stroke="#ff9d42"
+          strokeWidth="1.5"
+        />
+      </svg>
+
+      <div className="chart-value">
+        {Math.round(
+          values[values.length - 1]
         )}
       </div>
 
-      <p>Average vehicle waiting time</p>
-
-      <strong>
-        {(data?.average_waiting_time ?? 0).toFixed(2)} s
-      </strong>
     </div>
-  )
+  );
 }
-
-export default WaitingTimeChart;

@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<routes>
+
+    <vType
+        id="car"
+        accel="2.6"
+        decel="4.5"
+        sigma="0.5"
+        length="5"
+        minGap="2.5"
+        maxSpeed="13.9"
+        guiShape="passenger"
+    />
+
+    <!-- Horizontal routes -->
+
+    <route id="r_row0_forward"
+           edges="e00_01 e01_02"/>
+
+    <route id="r_row0_reverse"
+           edges="e02_01 e01_00"/>
+
+    <route id="r_row1_forward"
+           edges="e10_11 e11_12"/>
+
+    <route id="r_row1_reverse"
+           edges="e12_11 e11_10"/>
+
+    <route id="r_row2_forward"
+           edges="e20_21 e21_22"/>
+
+    <route id="r_row2_reverse"
+           edges="e22_21 e21_20"/>
+
+    <!-- Vertical routes -->
+
+    <route id="r_col0_forward"
+           edges="e00_10 e10_20"/>
+
+    <route id="r_col0_reverse"
+           edges="e20_10 e10_00"/>
+
+    <route id="r_col1_forward"
+           edges="e01_11 e11_21"/>
+
+    <route id="r_col1_reverse"
+           edges="e21_11 e11_01"/>
+
+    <route id="r_col2_forward"
+           edges="e02_12 e12_22"/>
+
+    <route id="r_col2_reverse"
+           edges="e22_12 e12_02"/>
+
+
+    <!-- Continuous traffic -->
+
+    <flow
+        id="flow_row0_forward"
+        type="car"
+        route="r_row0_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_row0_reverse"
+        type="car"
+        route="r_row0_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_row1_forward"
+        type="car"
+        route="r_row1_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_row1_reverse"
+        type="car"
+        route="r_row1_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_row2_forward"
+        type="car"
+        route="r_row2_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_row2_reverse"
+        type="car"
+        route="r_row2_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col0_forward"
+        type="car"
+        route="r_col0_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col0_reverse"
+        type="car"
+        route="r_col0_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col1_forward"
+        type="car"
+        route="r_col1_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col1_reverse"
+        type="car"
+        route="r_col1_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col2_forward"
+        type="car"
+        route="r_col2_forward"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+    <flow
+        id="flow_col2_reverse"
+        type="car"
+        route="r_col2_reverse"
+        begin="0"
+        end="3600"
+        period="8"
+        departLane="best"
+        departSpeed="max"
+    />
+
+</routes>

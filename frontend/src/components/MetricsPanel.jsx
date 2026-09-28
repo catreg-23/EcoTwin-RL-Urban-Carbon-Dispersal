@@ -1,51 +1,57 @@
-function MetricsPanel({ data }) {
-  return (
-    <div className="dashboard-card">
-      <h2>Simulation Metrics</h2>
+import React from "react";
 
-      <div className="metric-row">
+export default function MetricsPanel({
+  data
+}) {
+  return (
+    <div className="metrics-grid">
+
+      <div className="metric-card">
+        <span>Simulation Time</span>
+        <strong>
+          {data.time} s
+        </strong>
+      </div>
+
+      <div className="metric-card">
+        <span>Live Vehicles</span>
+        <strong>
+          {data.vehicle_count}
+        </strong>
+      </div>
+
+      <div className="metric-card">
         <span>Total CO₂</span>
         <strong>
-          {(data?.total_co2 ?? 0).toFixed(2)} kg
+          {Number(data.total_co2).toFixed(2)} kg
         </strong>
       </div>
 
-      <div className="metric-row">
-        <span>Waiting Time</span>
+      <div className="metric-card">
+        <span>Waiting Burden</span>
         <strong>
-          {(data?.waiting_time ?? 0).toFixed(2)} s
+          {Math.round(data.waiting_time)}
         </strong>
       </div>
 
-      <div className="metric-row">
-        <span>Vehicles</span>
+      <div className="metric-card">
+        <span>Dispersion Score</span>
         <strong>
-          {data?.vehicle_count ?? 0}
+          {Number(
+            data.dispersion_score
+          ).toFixed(3)}
         </strong>
       </div>
 
-      <div className="metric-row">
-        <span>Hotspot Level</span>
+      <div className="metric-card">
+        <span>Pollution Peak</span>
         <strong>
-          {(data?.hotspot_level ?? 0).toFixed(1)}%
+          {Number(
+            data.pollution_peak
+          ).toFixed(2)}
         </strong>
       </div>
 
-      <div className="metric-row">
-        <span>Average Speed</span>
-        <strong>
-          {(data?.average_speed ?? 0).toFixed(1)}
-        </strong>
-      </div>
-
-      <div className="metric-row">
-        <span>Total Distance</span>
-        <strong>
-          {(data?.total_distance ?? 0).toFixed(2)}
-        </strong>
-      </div>
     </div>
-  )
+  );
 }
-
-export default MetricsPanel

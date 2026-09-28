@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<edges>
+
+    <!-- Horizontal row 0 -->
+    <edge id="e00_01" from="n00" to="n01" numLanes="1" speed="13.9"/>
+    <edge id="e01_00" from="n01" to="n00" numLanes="1" speed="13.9"/>
+
+    <edge id="e01_02" from="n01" to="n02" numLanes="1" speed="13.9"/>
+    <edge id="e02_01" from="n02" to="n01" numLanes="1" speed="13.9"/>
+
+    <!-- Horizontal row 1 -->
+    <edge id="e10_11" from="n10" to="n11" numLanes="1" speed="13.9"/>
+    <edge id="e11_10" from="n11" to="n10" numLanes="1" speed="13.9"/>
+
+    <edge id="e11_12" from="n11" to="n12" numLanes="1" speed="13.9"/>
+    <edge id="e12_11" from="n12" to="n11" numLanes="1" speed="13.9"/>
+
+    <!-- Horizontal row 2 -->
+    <edge id="e20_21" from="n20" to="n21" numLanes="1" speed="13.9"/>
+    <edge id="e21_20" from="n21" to="n20" numLanes="1" speed="13.9"/>
+
+    <edge id="e21_22" from="n21" to="n22" numLanes="1" speed="13.9"/>
+    <edge id="e22_21" from="n22" to="n21" numLanes="1" speed="13.9"/>
+
+    <!-- Vertical column 0 -->
+    <edge id="e00_10" from="n00" to="n10" numLanes="1" speed="13.9"/>
+    <edge id="e10_00" from="n10" to="n00" numLanes="1" speed="13.9"/>
+
+    <edge id="e10_20" from="n10" to="n20" numLanes="1" speed="13.9"/>
+    <edge id="e20_10" from="n20" to="n10" numLanes="1" speed="13.9"/>
+
+    <!-- Vertical column 1 -->
+    <edge id="e01_11" from="n01" to="n11" numLanes="1" speed="13.9"/>
+    <edge id="e11_01" from="n11" to="n01" numLanes="1" speed="13.9"/>
+
+    <edge id="e11_21" from="n11" to="n21" numLanes="1" speed="13.9"/>
+    <edge id="e21_11" from="n21" to="n11" numLanes="1" speed="13.9"/>
+
+    <!-- Vertical column 2 -->
+    <edge id="e02_12" from="n02" to="n12" numLanes="1" speed="13.9"/>
+    <edge id="e12_02" from="n12" to="n02" numLanes="1" speed="13.9"/>
+
+    <edge id="e12_22" from="n12" to="n22" numLanes="1" speed="13.9"/>
+    <edge id="e22_12" from="n22" to="n12" numLanes="1" speed="13.9"/>
+
+</edges>

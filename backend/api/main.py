@@ -1,29 +1,21 @@
-from __future__ import annotations
-
-import asyncio
-
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from .simulation import simulation
+from .simulation import Simulation
 
 
 app = FastAPI(
     title="EcoTwin Urban Carbon Dispersal API",
-    version="1.0.0",
+    version="1.0.0"
 )
 
-
-# ---------------------------------------------------------
-# CORS
-# ---------------------------------------------------------
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://localhost:5177",
         "http://127.0.0.1:5173",
+        "http://localhost:5177",
         "http://127.0.0.1:5177",
     ],
     allow_credentials=True,
@@ -32,86 +24,62 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------
-# ROOT
-# ---------------------------------------------------------
+simulation = Simulation()
+
 
 @app.get("/")
 async def root():
     return {
-        "message": "EcoTwin backend is running",
-        "status": "ok",
+        "message": "EcoTwin Urban Carbon Dispersal API",
+        "status": "online"
     }
 
-
-# ---------------------------------------------------------
-# HEALTH
-# ---------------------------------------------------------
 
 @app.get("/health")
 async def health():
     return {
         "status": "healthy",
+        "backend": "connected"
     }
 
-
-# ---------------------------------------------------------
-# GET SIMULATION STATE
-# ---------------------------------------------------------
 
 @app.get("/simulation")
 async def get_simulation():
     return simulation.get_state()
 
 
-# ---------------------------------------------------------
-# START SIMULATION
-# ---------------------------------------------------------
-
 @app.post("/simulation/start")
 async def start_simulation():
-    return simulation.start()
+    await simulation.start()
 
+    return {
+        "success": True,
+        "message": "Simulation started",
+        "state": simulation.get_state()
+    }
 
-# ---------------------------------------------------------
-# STOP SIMULATION
-# ---------------------------------------------------------
 
 @app.post("/simulation/stop")
 async def stop_simulation():
-    return simulation.stop()
+    await simulation.stop()
 
+    return {
+        "success": True,
+        "message": "Simulation stopped",
+        "state": simulation.get_state()
+    }
 
-# ---------------------------------------------------------
-# RESET SIMULATION
-# ---------------------------------------------------------
 
 @app.post("/simulation/reset")
 async def reset_simulation():
-    return simulation.reset()
+    await simulation.reset()
 
+    return {
+        "success": True,
+        "message": "Simulation reset",
+        "state": simulation.get_state()
+    }
 
-# ---------------------------------------------------------
-# STEP SIMULATION
-# ---------------------------------------------------------
-
-@app.post("/simulation/step")
-async def step_simulation():
-    return simulation.step_simulation()
-
-
-# ---------------------------------------------------------
-# UPDATE SIMULATION
-# ---------------------------------------------------------
-
-@app.post("/simulation/update")
-async def update_simulation():
-    return simulation.update()
-
-
-# ---------------------------------------------------------
-# WEBSOCKET
-# ---------------------------------------------------------
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
@@ -119,30 +87,14 @@ async def websocket_endpoint(websocket: WebSocket):
 
     try:
         while True:
-
-            if simulation.running:
-                simulation.step_simulation()
-
             await websocket.send_json(
                 simulation.get_state()
             )
 
-            await asyncio.sleep(1)
+            await __import__("asyncio").sleep(1)
 
     except WebSocketDisconnect:
-        print("WebSocket client disconnected")
+        pass
 
-
-# ---------------------------------------------------------
-# RUN DIRECTLY
-# ---------------------------------------------------------
-
-if __name__ == "__main__":
-    import uvicorn
-
-    uvicorn.run(
-        "backend.api.main:app",
-        host="127.0.0.1",
-        port=8000,
-        reload=True,
-    )
+    except Exception:
+        pass

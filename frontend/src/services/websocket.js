@@ -1,81 +1,49 @@
 const WS_URL = "ws://127.0.0.1:8000/ws";
 
 let socket = null;
-let reconnectTimer = null;
 
-export function connectWebSocket(onMessage, onStatusChange) {
-  disconnectWebSocket();
+export function connectWebSocket(
+  onMessage,
+  onStatusChange
+) {
+  socket = new WebSocket(WS_URL);
 
-  try {
-    socket = new WebSocket(WS_URL);
+  socket.onopen = () => {
+    onStatusChange(true);
+  };
 
-    socket.onopen = () => {
-      console.log("WebSocket connected");
+  socket.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
 
-      if (onStatusChange) {
-        onStatusChange("connected");
-      }
-    };
-
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        if (onMessage) {
-          onMessage(data); 
-        }
-      } catch (error) {
-        console.error("Invalid WebSocket message:", error);
-      }
-    };
-
-    socket.onerror = (error) => {
-      console.error("WebSocket error:", error);
-
-      if (onStatusChange) {
-        onStatusChange("error");
-      }
-    };
-
-    socket.onclose = () => {
-      console.log("WebSocket disconnected");
-
-      if (onStatusChange) {
-        onStatusChange("disconnected");
-      }
-
-      reconnectTimer = setTimeout(() => {
-        connectWebSocket(onMessage, onStatusChange);
-      }, 3000);
-    };
-  } catch (error) {
-    console.error("WebSocket connection failed:", error);
-
-    if (onStatusChange) {
-      onStatusChange("error");
+      onMessage(data);
+    } catch (error) {
+      console.error(
+        "WebSocket JSON error:",
+        error
+      );
     }
-  }
-}
+  };
 
-export function disconnectWebSocket() {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  socket.onclose = () => {
+    onStatusChange(false);
 
-  if (socket) {
-    socket.onclose = null;
-    socket.close();
-    socket = null;
-  }
-}
+    setTimeout(() => {
+      connectWebSocket(
+        onMessage,
+        onStatusChange
+      );
+    }, 2000);
+  };
 
-export function sendWebSocketMessage(message) {
-  if (socket && socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(message));
-    return true;
-  }
+  socket.onerror = () => {
+    onStatusChange(false);
+  };
 
-  console.warn("WebSocket is not connected");
-  return false;
+  return () => {
+    if (socket) {
+      socket.close();
+      socket = null;
+    }
+  };
 }

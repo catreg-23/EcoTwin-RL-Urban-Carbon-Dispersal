@@ -1,59 +1,74 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
-
-async function request(url, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${url}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-  });
-
-  let data = {};
-
-  try {
-    data = await response.json();
-  } catch {
-    data = {};
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      data.detail ||`Request failed: ${response.status}`
-    );
-  }
-
-  return data;
-}
+const API_URL = "http://127.0.0.1:8000";
 
 export async function getHealth() {
-  return request("/health");
+  const response = await fetch(
+    `${API_URL}`/health
+  );
+
+  if (!response.ok) {
+    throw new Error("Backend health check failed");
+  }
+
+  return response.json();
 }
+
 
 export async function getSimulation() {
-  return request("/simulation");
+  const response = await fetch(
+    `${API_URL}`/simulation
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to get simulation");
+  }
+
+  return response.json();
 }
+
 
 export async function startSimulation() {
-  return request("/simulation/start", {
-    method: "POST",
-  });
+  const response = await fetch(
+    `${API_URL}`/simulation/start,
+    {
+      method: "POST"
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to start simulation");
+  }
+
+  return response.json();
 }
+
 
 export async function stopSimulation() {
-  return request("/simulation/stop", {
-    method: "POST",
-  });
+  const response = await fetch(
+    `${API_URL}`/simulation/stop,
+    {
+      method: "POST"
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to stop simulation");
+  }
+
+  return response.json();
 }
+
 
 export async function resetSimulation() {
-  return request("/simulation/reset", {
-    method: "POST",
-  });
-}
+  const response = await fetch(
+    `${API_URL}`/simulation/reset,
+    {
+      method: "POST"
+    }
+  );
 
-export async function stepSimulation() {
-  return request("/simulation/step", {
-    method: "POST",
-  });
+  if (!response.ok) {
+    throw new Error("Unable to reset simulation");
+  }
+
+  return response.json();
 }
