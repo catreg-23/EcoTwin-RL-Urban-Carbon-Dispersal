@@ -1,0 +1,11 @@
+﻿{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "RUN SUMO",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": "sumo-gui -c \"${workspaceFolder}\\sumo\\config\\ecotwin.sumocfg\""
+        }
+    ]
+}

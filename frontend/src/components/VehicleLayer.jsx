@@ -1,36 +1,43 @@
-﻿function VehicleLayer({ data }) {
+function VehicleLayer({
+  vehicles = [],
+}) {
   return (
-    <div className="dashboard-card">
-      <h2>Vehicle Layer</h2>
+    <>
+      {vehicles.map((vehicle, index) => {
 
-      <div className="vehicle-stat">
-        <span>Active Vehicles</span>
-        <strong>{data?.vehicle_count ?? 0}</strong>
-      </div>
+        const x =
+          Number(vehicle.x || 0);
 
-      <div className="vehicle-stat">
-        <span>Moving Vehicles</span>
-        <strong>{data?.moving_vehicles ?? 0}</strong>
-      </div>
+        const y =
+          Number(vehicle.y || 0);
 
-      <div className="vehicle-stat">
-        <span>Stopped Vehicles</span>
-        <strong>{data?.stopped_vehicles ?? 0}</strong>
-      </div>
+        const left =
+          5 + ((x + 100) / 300) * 90;
 
-      <div className="vehicle-list">
-        {(data?.vehicles ?? []).map((vehicle) => (
-          <div className="vehicle-item" key={vehicle.id}>
-            <span>{vehicle.id}</span>
-            <span>{vehicle.route}</span>
-            <span>
-              {vehicle.stopped ? 'Stopped' : 'Moving'}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+        const top =
+          5 + ((100 - y) / 200) * 90;
+
+        return (
+          <span
+            key={
+              vehicle.id || index
+            }
+            className={
+              vehicle.stopped
+                ? "sumo-vehicle stopped"
+                : "sumo-vehicle moving"
+            }
+            style={{
+              left: `${left}%`,
+              top: `${top}%`,
+            }}
+          >
+            🚗
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
-export default VehicleLayer
+export default VehicleLayer;

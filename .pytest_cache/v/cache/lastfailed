@@ -1,0 +1,17 @@
+{
+  "results/figures/waiting_time_comparison.png/reports/tests/test_api.py": true,
+  "results/figures/waiting_time_comparison.png/reports/tests/test_websocket.py": true,
+  "tests/test_environment.py": true,
+  "tests/test_api.py::test_root": true,
+  "tests/test_api.py::test_health": true,
+  "tests/test_api.py::test_get_simulation": true,
+  "tests/test_api.py::test_start_simulation": true,
+  "tests/test_api.py::test_stop_simulation": true,
+  "tests/test_api.py::test_reset_simulation": true,
+  "tests/test_api.py::test_step_simulation": true,
+  "tests/test_carbon_grid.py::test_carbon_grid_creation": true,
+  "tests/test_carbon_grid.py::test_carbon_grid_shape": true,
+  "tests/test_carbon_grid.py::test_carbon_grid_starts_empty": true,
+  "tests/test_carbon_grid.py::test_add_carbon": true,
+  "tests/test_websocket.py::test_websocket_connection": true
+}

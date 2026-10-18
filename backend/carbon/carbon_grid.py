@@ -1,153 +1,128 @@
-"""
-Carbon concentration grid utilities.
-
-This module stores emission and concentration values on a 2D grid.
-"""
-
 from __future__ import annotations
-
-from typing import Tuple
 
 import numpy as np
 
 
 class CarbonGrid:
-    """A two-dimensional grid for storing carbon-related values."""
-
     def _init_(
         self,
-        width: int = 20,
-        height: int = 20,
-        cell_size: float = 10.0,
-    ) -> None:
-        if width <= 0:
-            raise ValueError("width must be greater than 0")
-
-        if height <= 0:
-            raise ValueError("height must be greater than 0")
-
-        if cell_size <= 0:
-            raise ValueError("cell_size must be greater than 0")
-
-        self.width = int(width)
-        self.height = int(height)
-        self.cell_size = float(cell_size)
-
-        self.emissions = np.zeros(
-            (self.height, self.width),
-            dtype=np.float64,
-        )
+        grid_size: int = 4,
+        cell_meters: float = 200.0,
+        decay_rate: float = 0.92,
+        diffusion_strength: float = 0.15,
+    ):
+        self.grid_size = grid_size
+        self.cell_meters = cell_meters
+        self.decay_rate = decay_rate
+        self.diffusion_strength = diffusion_strength
 
         self.concentration = np.zeros(
-            (self.height, self.width),
-            dtype=np.float64,
+            (grid_size, grid_size),
+            dtype=float
         )
 
-    @property
-    def shape(self) -> Tuple[int, int]:
-        """Return the grid shape as (height, width)."""
-        return self.height, self.width
-
-    def reset(self) -> None:
-        """Clear all emissions and concentrations."""
-        self.emissions.fill(0.0)
+    def reset(self):
         self.concentration.fill(0.0)
 
-    def clear_emissions(self) -> None:
-        """Clear only the emission grid."""
-        self.emissions.fill(0.0)
+    def _diffuse(self):
+        c = self.concentration
 
-    def clear_concentration(self) -> None:
-        """Clear only the concentration grid."""
-        self.concentration.fill(0.0)
+        padded = np.pad(
+            c,
+            1,
+            mode="edge"
+        )
 
-    def add_emission(
-        self,
-        x: int,
-        y: int,
-        amount: float,
-    ) -> None:
-        """Add an emission amount to one grid cell."""
-        self._validate_coordinates(x, y)
+        neighbors = (
+            padded[:-2, 1:-1]
+            + padded[2:, 1:-1]
+            + padded[1:-1, :-2]
+            + padded[1:-1, 2:]
+            + padded[:-2, :-2]
+            + padded[:-2, 2:]
+            + padded[2:, :-2]
+            + padded[2:, 2:]
+        )
 
-        if amount < 0:
-            raise ValueError("amount must not be negative")
+        return (
+            c * (1.0 - self.diffusion_strength)
+            + (neighbors / 8.0)
+            * self.diffusion_strength
+        )
 
-        self.emissions[y, x] += float(amount)
+    def _node_index(self, node_id):
+        node_id = str(node_id)
 
-    def set_emission(
-        self,
-        x: int,
-        y: int,
-        amount: float,
-    ) -> None:
-        """Set the emission amount of one grid cell."""
-        self._validate_coordinates(x, y)
+        if node_id.startswith("n"):
+            node_id = node_id[1:]
 
-        if amount < 0:
-            raise ValueError("amount must not be negative")
+        parts = node_id.split("-")
 
-        self.emissions[y, x] = float(amount)
+        if len(parts) != 2:
+            raise ValueError(
+                f"Invalid node ID: {node_id}"
+            )
 
-    def get_emission(
-        self,
-        x: int,
-        y: int,
-    ) -> float:
-        """Return the emission value at one grid cell."""
-        self._validate_coordinates(x, y)
-        return float(self.emissions[y, x])
+        return int(parts[0]), int(parts[1])
 
-    def set_concentration(
-        self,
-        x: int,
-        y: int,
-        value: float,
-    ) -> None:
-        """Set the concentration at one grid cell."""
-        self._validate_coordinates(x, y)
+    def step(self, edges):
+        self.concentration = (
+            self._diffuse() * self.decay_rate
+        )
 
-        if value < 0:
-            raise ValueError("concentration must not be negative")
+        for edge in edges:
+            try:
+                i1, j1 = self._node_index(
+                    edge.from_node
+                )
 
-        self.concentration[y, x] = float(value)
+                i2, j2 = self._node_index(
+                    edge.to_node
+                )
+            except (ValueError, AttributeError):
+                continue
 
-    def get_concentration(
-        self,
-        x: int,
-        y: int,
-    ) -> float:
-        """Return the concentration at one grid cell."""
-        self._validate_coordinates(x, y)
-        return float(self.concentration[y, x])
+            emission = float(
+                getattr(edge, "co2_mg", 0.0)
+            )
 
-    def total_emissions(self) -> float:
-        """Return the total emission across the complete grid."""
-        return float(np.sum(self.emissions))
+            for i, j in (
+                (i1, j1),
+                (i2, j2),
+            ):
+                if (
+                    0 <= i < self.grid_size
+                    and 0 <= j < self.grid_size
+                ):
+                    self.concentration[i, j] += (
+                        emission * 0.5
+                    )
 
-    def mean_concentration(self) -> float:
-        """Return the average concentration across the grid."""
-        return float(np.mean(self.concentration))
+    def hotspot_penalty(self):
+        return float(
+            np.sum(
+                self.concentration ** 2
+            )
+        )
 
-    def max_concentration(self) -> float:
-        """Return the maximum concentration on the grid."""
-        return float(np.max(self.concentration))
+    def total_mass(self):
+        return float(
+            np.sum(
+                self.concentration
+            )
+        )
 
-    def as_array(self) -> np.ndarray:
-        """Return a copy of the concentration grid."""
-        return self.concentration.copy()
+    def as_heatmap_payload(self):
+        payload = []
 
-    def emission_array(self) -> np.ndarray:
-        """Return a copy of the emission grid."""
-        return self.emissions.copy()
+        for i in range(self.grid_size):
+            for j in range(self.grid_size):
+                payload.append({
+                    "row": i,
+                    "col": j,
+                    "concentration": float(
+                        self.concentration[i, j]
+                    ),
+                })
 
-    def _validate_coordinates(
-        self,
-        x: int,
-        y: int,
-    ) -> None:
-        if not 0 <= x < self.width:
-            raise IndexError(f"x must be between 0 and {self.width - 1}")
-
-        if not 0 <= y < self.height:
-            raise IndexError(f"y must be between 0 and {self.height - 1}")
+        return payload

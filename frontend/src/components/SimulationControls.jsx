@@ -1,37 +1,48 @@
-import React from "react";
+import {
+  startSimulation,
+  stopSimulation,
+} from "../services/api";
 
-export default function SimulationControls({
+function SimulationControls({
   running,
-  onStart,
-  onStop,
-  onReset
 }) {
+  async function handleStart() {
+    try {
+      await startSimulation();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function handleStop() {
+    try {
+      await stopSimulation();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   return (
-    <div className="controls">
+    <div className="simulation-controls">
 
       <button
         className="start-button"
-        onClick={onStart}
+        onClick={handleStart}
         disabled={running}
       >
-        ▶️ Start PPO Simulation
+        ▶ Start Simulation
       </button>
 
       <button
         className="stop-button"
-        onClick={onStop}
+        onClick={handleStop}
         disabled={!running}
       >
-        ■ Stop Simulation
-      </button>
-
-      <button
-        className="reset-button"
-        onClick={onReset}
-      >
-        ↻ Reset
+        ■ Stop
       </button>
 
     </div>
   );
 }
+
+export default SimulationControls;

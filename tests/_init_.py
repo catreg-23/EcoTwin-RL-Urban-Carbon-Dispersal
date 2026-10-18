@@ -1,3 +1,0 @@
-"""
-EcoTwin project test package.
-"""

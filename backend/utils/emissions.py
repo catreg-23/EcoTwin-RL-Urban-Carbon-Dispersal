@@ -1,214 +1,144 @@
-"""
-Emission calculation utilities for the EcoTwin RL Urban Carbon Dispersal project.
 
-This module provides simple, reusable functions for estimating vehicle
-carbon-dioxide emissions from traffic activity.
-"""
-
-from __future__ import annotations
-
-from dataclasses import dataclass
-from typing import Iterable, Mapping, Optional
+import numpy as np
 
 
-@dataclass(frozen=True)
-class EmissionResult:
-    """Stores the calculated emission information."""
-
-    distance_km: float
-    fuel_liters: float
-    co2_kg: float
-
-
-# Default emission factors.
-# Values are approximate and can be replaced with project-specific factors.
-DEFAULT_CO2_KG_PER_LITER = 2.31
-DEFAULT_FUEL_CONSUMPTION_L_PER_100KM = 8.0
-
-
-def calculate_fuel_consumption(
-    distance_km: float,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-) -> float:
+def estimate_vehicle_co2(speed: float, waiting_time: float) -> float:
     """
-    Calculate fuel consumed for a given travel distance.
-
-    Args:
-        distance_km: Distance travelled in kilometres.
-        fuel_consumption_l_per_100km: Vehicle fuel consumption.
-
-    Returns:
-        Fuel consumed in litres.
+    Estimate vehicle CO2 emission rate in mg/s.
     """
-    if distance_km < 0:
-        raise ValueError("distance_km cannot be negative.")
 
-    if fuel_consumption_l_per_100km < 0:
-        raise ValueError("fuel_consumption_l_per_100km cannot be negative.")
+    base_co2 = 650.0
 
-    return (distance_km / 100.0) * fuel_consumption_l_per_100km
+    congestion_penalty = 1.0 + (waiting_time / 10.0)
+
+    idle_penalty = 1.3 if speed < 2.0 else 1.0
+
+    return base_co2 * congestion_penalty * idle_penalty
 
 
-def calculate_co2_emission(
-    distance_km: float,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> float:
-    """
-    Calculate CO2 emissions for a travelled distance.
+class CarbonGrid:
+    def _init_(
+        self,
+        grid_size: int = 4,
+        cell_meters: float = 200.0,
+        decay_rate: float = 0.92,
+        diffusion_strength: float = 0.15,
+    ):
+        self.grid_size = grid_size
+        self.cell_meters = cell_meters
+        self.decay_rate = decay_rate
+        self.diffusion_strength = diffusion_strength
 
-    Returns:
-        CO2 emissions in kilograms.
-    """
-    if co2_kg_per_liter < 0:
-        raise ValueError("co2_kg_per_liter cannot be negative.")
+        # Carbon concentration for every grid cell
+        self.concentration = np.zeros(
+            (grid_size, grid_size),
+            dtype=float
+        )
+    def reset(self):
+        self.concentration.fill(0.0)
+def _diffuse(self):
+    c = self.concentration
 
-    fuel_liters = calculate_fuel_consumption(
-        distance_km,
-        fuel_consumption_l_per_100km,
+    padded = np.pad(
+        c,
+        1,
+        mode="edge"
     )
 
-    return fuel_liters * co2_kg_per_liter
-
-
-def calculate_emission_result(
-    distance_km: float,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> EmissionResult:
-    """
-    Calculate distance, fuel usage, and CO2 emissions together.
-    """
-    fuel_liters = calculate_fuel_consumption(
-        distance_km,
-        fuel_consumption_l_per_100km,
+    neighbors = (
+        padded[:-2, 1:-1]
+        + padded[2:, 1:-1]
+        + padded[1:-1, :-2]
+        + padded[1:-1, 2:]
+        + padded[:-2, :-2]
+        + padded[:-2, 2:]
+        + padded[2:, :-2]
+        + padded[2:, 2:]
     )
 
-    co2_kg = fuel_liters * co2_kg_per_liter
+    return (
+        c * (1.0 - self.diffusion_strength)
+        + (neighbors / 8.0) * self.diffusion_strength
+    )
+    def _node_index(self, node_id):
 
-    return EmissionResult(
-        distance_km=distance_km,
-        fuel_liters=fuel_liters,
-        co2_kg=co2_kg,
+        node_id = str(node_id)
+
+        if node_id.startswith("n"):
+            node_id = node_id[1:]
+
+        parts = node_id.split("_")
+
+        if len(parts) != 2:
+            raise ValueError(
+                f"Invalid node ID: {node_id}"
+            )
+
+        return int(parts[0]), int(parts[1])
+def step(self, edges):
+    # Diffuse existing pollution and apply decay
+    self.concentration = (
+        self._diffuse() * self.decay_rate
     )
 
+    # Add new emissions
+    for edge in edges:
+        try:
+            i1, j1 = self._node_index(edge.from_node)
+            i2, j2 = self._node_index(edge.to_node)
+        except (ValueError, AttributeError):
+            continue
 
-def calculate_vehicle_emission(
-    distance_km: float,
-    vehicle_count: int = 1,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> float:
-    """
-    Calculate total CO2 emissions for multiple vehicles.
-    """
-    if vehicle_count < 0:
-        raise ValueError("vehicle_count cannot be negative.")
-
-    emission_per_vehicle = calculate_co2_emission(
-        distance_km,
-        fuel_consumption_l_per_100km,
-        co2_kg_per_liter,
-    )
-
-    return emission_per_vehicle * vehicle_count
-
-
-def calculate_total_emission(
-    distances_km: Iterable[float],
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> float:
-    """
-    Calculate total CO2 emissions for multiple trips.
-    """
-    total = 0.0
-
-    for distance_km in distances_km:
-        total += calculate_co2_emission(
-            distance_km,
-            fuel_consumption_l_per_100km,
-            co2_kg_per_liter,
+        emission = float(
+            getattr(edge, "co2_mg", 0.0)
         )
 
-    return total
+        for i, j in (
+            (i1, j1),
+            (i2, j2),
+        ):
+            if (
+                0 <= i < self.grid_size
+                and 0 <= j < self.grid_size
+            ):
+                self.concentration[i, j] += emission * 0.5
+                    
 
+    def hotspot_penalty(self):
 
-def estimate_emission_from_traffic(
-    vehicle_count: int,
-    average_distance_km: float,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> float:
-    """
-    Estimate total CO2 emissions from traffic volume.
-    """
-    if vehicle_count < 0:
-        raise ValueError("vehicle_count cannot be negative.")
+        return float(
+            np.sum(
+                self.concentration ** 2
+            )
+        )
 
-    if average_distance_km < 0:
-        raise ValueError("average_distance_km cannot be negative.")
+    def total_mass(self):
 
-    return calculate_vehicle_emission(
-        average_distance_km,
-        vehicle_count,
-        fuel_consumption_l_per_100km,
-        co2_kg_per_liter,
-    )
+        return float(
+            np.sum(
+                self.concentration
+            )
+        )
 
+    def as_heatmap_payload(self):
 
-def emission_summary(
-    distance_km: float,
-    vehicle_count: int = 1,
-    fuel_consumption_l_per_100km: float = DEFAULT_FUEL_CONSUMPTION_L_PER_100KM,
-    co2_kg_per_liter: float = DEFAULT_CO2_KG_PER_LITER,
-) -> Mapping[str, float]:
-    """
-    Return emission information as a dictionary.
+        payload = []
 
-    This format is convenient for APIs, JSON responses, and visualizers.
-    """
-    total_co2 = calculate_vehicle_emission(
-        distance_km,
-        vehicle_count,
-        fuel_consumption_l_per_100km,
-        co2_kg_per_liter,
-    )
+        for i in range(self.grid_size):
 
-    fuel_per_vehicle = calculate_fuel_consumption(
-        distance_km,
-        fuel_consumption_l_per_100km,
-    )
+            for j in range(self.grid_size):
 
-    return {
-        "distance_km": float(distance_km),
-        "vehicle_count": float(vehicle_count),
-        "fuel_liters": float(fuel_per_vehicle * vehicle_count),
-        "co2_kg": float(total_co2),
-    }
+                payload.append(
+                    {
+                        "x": i * self.cell_meters,
+                        "y": j * self.cell_meters,
+                        "concentration": round(
+                            float(
+                                self.concentration[i, j]
+                            ),
+                            2,
+                        ),
+                    }
+                )
 
-
-def kg_to_grams(kg: float) -> float:
-    """Convert kilograms to grams."""
-    return kg * 1000.0
-
-
-def grams_to_kg(grams: float) -> float:
-    """Convert grams to kilograms."""
-    return grams / 1000.0
-
-
-_all_ = [
-    "EmissionResult",
-    "DEFAULT_CO2_KG_PER_LITER",
-    "DEFAULT_FUEL_CONSUMPTION_L_PER_100KM",
-    "calculate_fuel_consumption",
-    "calculate_co2_emission",
-    "calculate_emission_result",
-    "calculate_vehicle_emission",
-    "calculate_total_emission",
-    "estimate_emission_from_traffic",
-    "emission_summary",
-    "kg_to_grams",
-    "grams_to_kg",
-]
+        return payload

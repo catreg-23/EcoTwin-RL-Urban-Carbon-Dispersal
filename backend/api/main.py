@@ -1,504 +1,423 @@
 import asyncio
-import math
-import random
+import copy
+import os
 import threading
-import time
+from pathlib import Path
 
+import traci
+import sumolib
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+# --------------------------------------------------
+# EcoTwin: Reinforcement Learning for Urban Carbon
+# Dispersal
+# --------------------------------------------------
 
 app = FastAPI(
-    title="EcoTwin MVP - Traffic & Carbon",
-    version="1.0.0"
+    title="EcoTwin Urban Carbon Dispersal API",
+    version="1.0.0",
 )
-
-
-# ---------------------------------------------------------
-# CORS
-# ---------------------------------------------------------
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "http://localhost:5177",
-        "http://127.0.0.1:5177",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+SUMO_CONFIG = PROJECT_ROOT / "sumo" / "config" / "ecotwin.sumocfg"
 
-# ---------------------------------------------------------
-# GLOBAL SIMULATION STATE
-# ---------------------------------------------------------
+MAX_SIM_TIME = 3600
 
-lock = threading.Lock()
+state_lock = threading.Lock()
+stop_event = threading.Event()
+simulation_thread = None
+main_loop = None
+clients = set()
 
-running = True
-step = 0
-sim_time = 0.0
-
-vehicles = []
-
-
-# ---------------------------------------------------------
-# 3 x 3 CITY GRID
-# ---------------------------------------------------------
-
-JUNCTIONS = [
-    (20, 20),
-    (50, 20),
-    (80, 20),
-
-    (20, 50),
-    (50, 50),
-    (80, 50),
-
-    (20, 80),
-    (50, 80),
-    (80, 80),
-]
-
-
-# ---------------------------------------------------------
-# VEHICLE ROUTES
-# ---------------------------------------------------------
-
-PATHS = [
-    [(2, 20), (98, 20)],
-    [(2, 50), (98, 50)],
-    [(2, 80), (98, 80)],
-
-    [(20, 2), (20, 98)],
-    [(50, 2), (50, 98)],
-    [(80, 2), (80, 98)],
-
-    [(2, 20), (98, 20), (98, 50), (2, 50)],
-    [(80, 80), (80, 2), (50, 2), (50, 80)],
-]
+state = {
+    "status": "stopped",
+    "time": 0,
+    "vehicle_count": 0,
+    "moving_vehicles": 0,
+    "stopped_vehicles": 0,
+    "total_co2": 0.0,
+    "co2_rate": 0.0,
+    "waiting_time": 0.0,
+    "average_speed": 0.0,
+    "vehicles": [],
+    "signals": [],
+    "roads": [],
+    "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 200,
+        "maxY": 200,
+    },
+    "error": None,
+}
 
 
-# ---------------------------------------------------------
-# CREATE VEHICLE
-# ---------------------------------------------------------
+def get_state():
+    with state_lock:
+        return copy.deepcopy(state)
 
-def make_vehicle(index):
 
-    path = PATHS[index % len(PATHS)]
+def update_state(**values):
+    with state_lock:
+        state.update(values)
+        snapshot = copy.deepcopy(state)
 
-    horizontal = (
-        abs(path[0][1] - path[-1][1])
-        <
-        abs(path[0][0] - path[-1][0])
-    )
+    if main_loop is not None and main_loop.is_running():
+        def schedule_broadcast():
+            asyncio.create_task(broadcast(snapshot))
+
+        main_loop.call_soon_threadsafe(schedule_broadcast)
+
+
+async def broadcast(message):
+    disconnected = []
+
+    for client in list(clients):
+        try:
+            await client.send_json(message)
+        except Exception:
+            disconnected.append(client)
+
+    for client in disconnected:
+        clients.discard(client)
+
+
+def get_roads():
+    roads = []
+
+    for edge in traci.edge.getIDList():
+        try:
+            shape = traci.lane.getShape(
+                traci.edge.getLaneID(edge, 0)
+            )
+
+            if len(shape) >= 2:
+                roads.append({
+                    "id": edge,
+                    "points": [
+                        [float(x), float(y)]
+                        for x, y in shape
+                    ],
+                })
+        except Exception:
+            continue
+
+    return roads
+
+
+def collect_simulation_data(total_co2):
+    vehicle_ids = traci.vehicle.getIDList()
+
+    vehicles = []
+    moving = 0
+    stopped = 0
+    co2_rate_mg = 0.0
+    waiting_time = 0.0
+    speed_sum = 0.0
+
+    for vehicle_id in vehicle_ids:
+        try:
+            x, y = traci.vehicle.getPosition(vehicle_id)
+            speed = traci.vehicle.getSpeed(vehicle_id)
+
+            # SUMO reports CO2 emission in mg/s.
+            co2_mg = traci.vehicle.getCO2Emission(vehicle_id)
+            co2_rate_mg += max(0.0, co2_mg)
+
+            waiting_time += traci.vehicle.getWaitingTime(
+                vehicle_id
+            )
+            speed_sum += speed
+
+            if speed > 0.1:
+                moving += 1
+            else:
+                stopped += 1
+
+            vehicles.append({
+                "id": vehicle_id,
+                "x": float(x),
+                "y": float(y),
+                "speed": round(float(speed), 3),
+                "co2": round(float(co2_mg), 3),
+            })
+
+        except Exception:
+            continue
+
+    signals = []
+
+    for signal_id in traci.trafficlight.getIDList():
+        try:
+            x, y = traci.trafficlight.getPosition(signal_id)
+
+            signals.append({
+                "id": signal_id,
+                "x": float(x),
+                "y": float(y),
+                "state": traci.trafficlight.getRedYellowGreenState(
+                    signal_id
+                ),
+                "phase": traci.trafficlight.getPhase(signal_id),
+            })
+        except Exception:
+            continue
+
+    # Convert mg/s to g/s. Accumulate emissions over
+    # the one-second simulation steps.
+    co2_rate_g = co2_rate_mg / 1000.0
+    total_co2 += co2_rate_g
 
     return {
-        "id": f"V{index + 1}",
-        "x": random.uniform(0, 100),
-        "y": path[0][1] if horizontal else random.uniform(0, 100),
-        "speed": random.uniform(0.35, 0.75),
-        "route": index % len(PATHS),
-        "horizontal": horizontal,
-        "dir": 1 if index % 2 == 0 else -1,
-        "stopped": False,
+        "status": "running",
+        "time": float(traci.simulation.getTime()),
+        "vehicle_count": len(vehicles),
+        "moving_vehicles": moving,
+        "stopped_vehicles": stopped,
+        "total_co2": round(total_co2, 4),
+        "co2_rate": round(co2_rate_g, 4),
+        "waiting_time": round(waiting_time, 2),
+        "average_speed": round(
+            speed_sum / len(vehicles), 3
+        ) if vehicles else 0.0,
+        "vehicles": vehicles,
+        "signals": signals,
+        "error": None,
     }
 
 
-# ---------------------------------------------------------
-# RESET SIMULATION
-# ---------------------------------------------------------
+def run_sumo():
+    total_co2 = 0.0
+    connection_started = False
 
-def reset_state():
+    try:
+        if not SUMO_CONFIG.is_file():
+            raise FileNotFoundError(
+                f"SUMO configuration not found: {SUMO_CONFIG}"
+            )
 
-    global vehicles
-    global step
-    global sim_time
-    global running
+        # Set SUMO_BINARY to "sumo-gui" to open the
+        # graphical SUMO application instead of headless SUMO.
+        binary_name = os.environ.get(
+            "SUMO_BINARY", "sumo"
+        )
+        sumo_binary = sumolib.checkBinary(binary_name)
 
-    with lock:
+        update_state(
+            status="starting",
+            time=0,
+            error=None,
+            total_co2=0.0,
+            vehicles=[],
+            signals=[],
+            roads=[],
+        )
 
-        random.seed(7)
+        traci.start([
+            sumo_binary,
+            "-c", str(SUMO_CONFIG),
+            "--step-length", "1",
+            "--no-step-log", "true",
+        ])
+        connection_started = True
 
-        vehicles = [
-            make_vehicle(i)
-            for i in range(23)
-        ]
-
-        for i, vehicle in enumerate(vehicles):
-
-            if i % 3 == 0:
-
-                vehicle["horizontal"] = False
-
-                vehicle["x"] = PATHS[
-                    i % len(PATHS)
-                ][0][0]
-
-                vehicle["y"] = random.uniform(0, 100)
-
-        step = 0
+        roads = get_roads()
+        update_state(roads=roads, status="running")
 
         sim_time = 0.0
 
-        running = True
+        while not stop_event.is_set() and sim_time < MAX_SIM_TIME:
+            traci.simulationStep()
+            sim_time = traci.simulation.getTime()
 
+            new_data = collect_simulation_data(total_co2)
+            total_co2 = new_data["total_co2"]
 
-reset_state()
+            update_state(**new_data, roads=roads)
 
-
-# ---------------------------------------------------------
-# TRAFFIC LIGHTS
-# ---------------------------------------------------------
-
-def traffic_lights():
-
-    states = []
-
-    phase = step % 24
-
-    for index in range(9):
-
-        current = (
-            phase + index * 3
-        ) % 24
-
-        if current < 11:
-            state = "green"
-
-        elif current < 14:
-            state = "yellow"
-
-        else:
-            state = "red"
-
-        states.append(
-            {
-                "id": index,
-                "state": state,
-            }
-        )
-
-    return states
-
-
-# ---------------------------------------------------------
-# CREATE CURRENT SIMULATION SNAPSHOT
-# ---------------------------------------------------------
-
-def snapshot():
-
-    with lock:
-
-        moving = sum(
-            1
-            for vehicle in vehicles
-            if not vehicle["stopped"]
-        )
-
-        stopped = (
-            len(vehicles) - moving
-        )
-
-        total_co2 = (
-            92.0
-            + step * 1.65
-            + stopped * 0.9
-        )
-
-        waiting = (
-            18.0
-            + stopped * 3.8
-            + (step % 17) * 0.45
-        )
-
-        hotspot = min(
-            99.0,
-            18.0
-            + stopped * 2.1
-            + 11.0 * (
-                0.5
-                + 0.5 * math.sin(step / 7)
-            )
-        )
-
-        return {
-
-            "status": (
-                "running"
-                if running
-                else "stopped"
-            ),
-
-            "step": step,
-
-            "time": round(
-                sim_time,
-                1
-            ),
-
-            "vehicle_count": len(
-                vehicles
-            ),
-
-            "moving_vehicles": moving,
-
-            "stopped_vehicles": stopped,
-
-            "total_co2": round(
-                total_co2,
-                2
-            ),
-
-            "waiting_time": round(
-                waiting,
-                1
-            ),
-
-            "hotspot_level": round(
-                hotspot,
-                1
-            ),
-
-            "vehicles": [
-
-                {
-                    "id": vehicle["id"],
-
-                    "x": round(
-                        vehicle["x"],
-                        2
-                    ),
-
-                    "y": round(
-                        vehicle["y"],
-                        2
-                    ),
-
-                    "stopped": vehicle["stopped"],
-
-                    "route": vehicle["route"],
-                }
-
-                for vehicle in vehicles
-            ],
-
-            "traffic_lights":
-                traffic_lights(),
-        }
-
-
-# ---------------------------------------------------------
-# SIMULATION LOOP
-# ---------------------------------------------------------
-
-def simulation_loop():
-
-    global step
-    global sim_time
-
-    while True:
-
-        time.sleep(0.25)
-
-        with lock:
-
-            if not running:
-                continue
-
-            step += 1
-
-            sim_time += 0.25
-
-            current_lights = traffic_lights()
-
-            for index, vehicle in enumerate(
-                vehicles
+            # Allow pending vehicles to depart. Stop when
+            # all traffic has finished and the simulation
+            # has progressed beyond its initial steps.
+            if (
+                traci.simulation.getMinExpectedNumber() == 0
+                and not traci.vehicle.getIDList()
+                and sim_time >= 5
             ):
+                break
 
-                near_junction = any(
+        update_state(
+            status="stopped",
+            error=None,
+        )
 
-                    abs(
-                        vehicle["x"] - junction_x
-                    ) < 2.2
+    except Exception as exc:
+        update_state(
+            status="error",
+            error=f"{type(exc)._name_}: {exc}",
+        )
 
-                    and
+    finally:
+        if connection_started:
+            try:
+                traci.close()
+            except Exception:
+                pass
 
-                    abs(
-                        vehicle["y"] - junction_y
-                    ) < 2.2
+        stop_event.clear()
 
-                    for junction_x, junction_y
-                    in JUNCTIONS
-                )
-
-                light = current_lights[
-                    vehicle["route"] % 9
-                ]["state"]
-
-                vehicle["stopped"] = (
-                    near_junction
-                    and light == "red"
-                    and index % 2 == 0
-                )
-
-                if vehicle["stopped"]:
-                    continue
-
-                if vehicle["horizontal"]:
-
-                    vehicle["x"] += (
-                        vehicle["speed"]
-                        * vehicle["dir"]
-                    )
-
-                    if vehicle["x"] > 102:
-                        vehicle["x"] = -2
-
-                    if vehicle["x"] < -2:
-                        vehicle["x"] = 102
-
-                    vehicle["y"] = PATHS[
-                        vehicle["route"]
-                    ][0][1]
-
-                else:
-
-                    vehicle["y"] += (
-                        vehicle["speed"]
-                        * vehicle["dir"]
-                    )
-
-                    if vehicle["y"] > 102:
-                        vehicle["y"] = -2
-
-                    if vehicle["y"] < -2:
-                        vehicle["y"] = 102
-
-                    vehicle["x"] = PATHS[
-                        vehicle["route"]
-                    ][0][0]
-
-
-threading.Thread(
-    target=simulation_loop,
-    daemon=True
-).start()
-
-
-# ---------------------------------------------------------
-# BASIC API
-# ---------------------------------------------------------
 
 @app.get("/")
-def root():
-
+def home():
     return {
-        "name": "EcoTwin MVP - Traffic & Carbon",
-        "status": "ok",
+        "message": "EcoTwin Urban Carbon Dispersal API is running",
+        "docs": "/docs",
     }
 
 
 @app.get("/health")
 def health():
-
     return {
-        "status": "healthy",
-        "service": "ecotwin-backend",
+        "status": "ok",
+        "sumo_config_exists": SUMO_CONFIG.is_file(),
+        "simulation_status": get_state()["status"],
     }
 
 
 @app.get("/simulation")
 def get_simulation():
+    return get_state()
 
-    return snapshot()
-
-
-# ---------------------------------------------------------
-# START
-# ---------------------------------------------------------
 
 @app.post("/simulation/start")
 def start_simulation():
+    global simulation_thread
 
-    global running
+    if simulation_thread is not None and simulation_thread.is_alive():
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "Simulation is already running."},
+        )
 
-    with lock:
-        running = True
+    stop_event.clear()
 
-    return snapshot()
+    update_state(
+        status="starting",
+        error=None,
+        time=0,
+        vehicle_count=0,
+        moving_vehicles=0,
+        stopped_vehicles=0,
+        total_co2=0.0,
+        co2_rate=0.0,
+        waiting_time=0.0,
+        average_speed=0.0,
+        vehicles=[],
+        signals=[],
+        roads=[],
+    )
 
+    simulation_thread = threading.Thread(
+        target=run_sumo,
+        daemon=True,
+    )
+    simulation_thread.start()
 
-# ---------------------------------------------------------
-# STOP
-# ---------------------------------------------------------
+    return {
+        "message": "EcoTwin SUMO simulation is starting.",
+        "status": "starting",
+    }
+
 
 @app.post("/simulation/stop")
 def stop_simulation():
+    if simulation_thread is None or not simulation_thread.is_alive():
+        return {
+            "message": "Simulation is already stopped.",
+            "status": get_state()["status"],
+        }
 
-    global running
+    stop_event.set()
 
-    with lock:
-        running = False
+    return {
+        "message": "Simulation stop requested.",
+        "status": "stopping",
+    }
 
-    return snapshot()
-
-
-# ---------------------------------------------------------
-# RESET
-# ---------------------------------------------------------
-
-@app.post("/simulation/reset")
-def reset_simulation():
-
-    reset_state()
-
-    return snapshot()
-
-
-# ---------------------------------------------------------
-# MANUAL STEP
-# ---------------------------------------------------------
 
 @app.post("/simulation/step")
 def step_simulation():
-
-    global step
-    global sim_time
-
-    with lock:
-
-        step += 1
-
-        sim_time += 0.25
-
-    return snapshot()
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": (
+                "Simulation advances automatically while running. "
+                "Use /simulation/start to begin."
+            )
+        },
+    )
 
 
-# ---------------------------------------------------------
-# WEBSOCKET
-# ---------------------------------------------------------
+@app.post("/simulation/reset")
+def reset_simulation():
+    if simulation_thread is not None and simulation_thread.is_alive():
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": "Stop the simulation before resetting."
+            },
+        )
+
+    update_state(
+        status="stopped",
+        time=0,
+        vehicle_count=0,
+        moving_vehicles=0,
+        stopped_vehicles=0,
+        total_co2=0.0,
+        co2_rate=0.0,
+        waiting_time=0.0,
+        average_speed=0.0,
+        vehicles=[],
+        signals=[],
+        roads=[],
+        error=None,
+    )
+
+    return {"message": "Simulation state reset.", "status": "stopped"}
+
 
 @app.websocket("/ws")
-async def websocket_endpoint(
-    websocket: WebSocket
-):
+async def websocket_endpoint(websocket: WebSocket):
+    global main_loop
 
     await websocket.accept()
+    main_loop = asyncio.get_running_loop()
+    clients.add(websocket)
 
     try:
+        await websocket.send_json(get_state())
 
         while True:
-
-            await websocket.send_json(
-                snapshot()
-            )
-
-            await asyncio.sleep(0.25)
+            # Keep the connection alive. The simulation
+            # broadcasts state updates independently.
+            await websocket.receive_text()
 
     except WebSocketDisconnect:
-
-        pass
+        clients.discard(websocket)
+    except Exception:
+        clients.discard(websocket)

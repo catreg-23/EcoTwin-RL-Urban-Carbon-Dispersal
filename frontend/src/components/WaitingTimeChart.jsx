@@ -1,53 +1,46 @@
-import React from "react";
-
-export default function WaitingTimeChart({
-  history
+function WaitingTimeChart({
+  data = [],
 }) {
   const values =
-    history.length > 0
-      ? history
-      : [2562247, 2562247];
+    data.length
+      ? data
+      : [30, 35, 28, 42, 38, 45, 35];
 
-  const max = Math.max(...values, 1);
-
-  const points = values
-    .map((value, index) => {
-      const x =
-        values.length === 1
-          ? 50
-          : (index / (values.length - 1)) * 100;
-
-      const y =
-        95 - (value / max) * 85;
-
-      return `${x}`,`${y}`;
-    })
-    .join(" ");
+  const max = Math.max(...values, 60);
 
   return (
-    <div className="chart-card">
+    <div className="chart-content">
 
-      <h2>Waiting-Time Burden</h2>
+      <div className="chart-heading">
+        ◷ Waiting Time (s)
+      </div>
 
-      <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="chart"
-      >
-        <polyline
-          points={points}
-          fill="none"
-          stroke="#ff9d42"
-          strokeWidth="1.5"
-        />
-      </svg>
+      <div className="chart-number">
+        24.8
+        <span> ↓ -2.7</span>
+      </div>
 
-      <div className="chart-value">
-        {Math.round(
-          values[values.length - 1]
-        )}
+      <div className="bar-chart waiting-bars">
+
+        {values.map((value, index) => (
+          <div
+            className="bar"
+            key={index}
+            style={{
+              height:
+                `${(value / max) * 100}%`,
+            }}
+          />
+        ))}
+
+      </div>
+
+      <div className="chart-axis">
+        Time (s)
       </div>
 
     </div>
   );
 }
+
+export default WaitingTimeChart;

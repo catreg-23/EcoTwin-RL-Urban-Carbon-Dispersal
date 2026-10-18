@@ -1,0 +1,15 @@
+﻿{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "RUN SUMO",
+            "type": "shell",
+            "command": "sumo-gui",
+            "args": [
+                "-c",
+                "${workspaceFolder}\\sumo\\config\\ecotwin.sumocfg"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}

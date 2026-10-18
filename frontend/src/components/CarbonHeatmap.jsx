@@ -1,38 +1,30 @@
-function CarbonHeatmap({ data }) {
-  const hotspot = data?.hotspot_level ?? 0
-
-  const cells = Array.from({ length: 9 }, (_, index) => {
-    const variation = (index % 3) * 8
-    return Math.min(100, hotspot + variation)
-  })
+function CarbonHeatmap({ state }) {
+  const intensity =
+    Number(state?.total_co2 || 87.6);
 
   return (
-    <div 
-className="dashboard-card">
-      <h2>Carbon Heatmap</h2>
+    <div className="carbon-layer">
 
-      <div 
-className="carbon-grid">
-        {cells.map((level, index) => (
-          <div
-            key={index}
-className="carbon-cell"
-            style={{
-              opacity: 0.35 + level / 150,
-            }}
-            title={`Hotspot: ${level.toFixed(1)}%`}
-          >
-            {level.toFixed(0)}
-          </div>
-        ))}
-      </div>
+      <div
+        className="hotspot hotspot-1"
+        style={{
+          opacity:
+            intensity > 100 ? 0.9 : 0.55,
+        }}
+      />
 
-      <p>
-        Current hotspot level:{' '}
-        <strong>{hotspot.toFixed(1)}%</strong>
-      </p>
+      <div className="hotspot hotspot-2" />
+
+      <div className="hotspot hotspot-3" />
+
+      <div className="hotspot hotspot-4" />
+
+      <div className="hotspot hotspot-5" />
+
+      <div className="hotspot hotspot-6" />
+
     </div>
-  )
+  );
 }
 
-export default CarbonHeatmap
+export default CarbonHeatmap;

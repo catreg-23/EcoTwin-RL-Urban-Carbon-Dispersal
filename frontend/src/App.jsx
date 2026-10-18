@@ -1,490 +1,329 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./App.css";
 
-const roads = [
-  { x: 18, y: 0, w: 8, h: 100 },
-  { x: 46, y: 0, w: 8, h: 100 },
-  { x: 74, y: 0, w: 8, h: 100 },
+const API = "http://127.0.0.1:8000";
+const WS = "ws://127.0.0.1:8000/ws";
 
-  { x: 0, y: 22, w: 100, h: 8 },
-  { x: 0, y: 47, w: 100, h: 8 },
-  { x: 0, y: 72, w: 100, h: 8 },
-];
-
-const junctions = [
-  [22, 26], [50, 26], [78, 26],
-  [22, 51], [50, 51], [78, 51],
-  [22, 76], [50, 76], [78, 76],
-];
-
-function App() {
-  const [running, setRunning] = useState(true);
-  const [step, setStep] = useState(18);
-
-  const [vehicles, setVehicles] = useState(23);
-  const [moving, setMoving] = useState(18);
-  const [stopped, setStopped] = useState(5);
-  const [co2, setCo2] = useState(146.32);
-  const [waiting, setWaiting] = useState(42.7);
-  const [hotspot, setHotspot] = useState(34.5);
-
-  useEffect(() => {
-    if (!running) return;
-
-    const timer = setInterval(() => {
-      setStep((v) => v + 1);
-
-      setCo2((v) => +(v + Math.random() * 3).toFixed(2));
-      setWaiting((v) => +(v + (Math.random() - 0.3) * 2).toFixed(1));
-      setHotspot((v) =>
-        Math.max(10, Math.min(90, +(v + (Math.random() - 0.45) * 2).toFixed(1)))
-      );
-
-      setVehicles((v) => Math.max(15, Math.min(35, v + Math.round(Math.random() * 2 - 1))));
-      setMoving((v) => Math.max(8, Math.min(30, v + Math.round(Math.random() * 2 - 1))));
-      setStopped((v) => Math.max(2, Math.min(10, v + Math.round(Math.random() * 2 - 1))));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [running]);
-
+function Metric({ label, value, unit = "" }) {
   return (
-    <div className="dashboard">
-
-      {/* HEADER */}
-      <header className="header">
-        <div className="brand">
-          <div className="leaf">🌿</div>
-          <div className="brand-name">EcoTwin</div>
-        </div>
-
-        <div className="title-area">
-          <h1>Live City Digital Twin</h1>
-          <p>Real-time traffic and carbon visualization</p>
-        </div>
-
-        <div className="status-box">
-          <span className="status-item">
-            <span className="green-dot"></span>
-            WebSocket:
-            <b>Connected</b>
-          </span>
-
-          <span className="divider"></span>
-
-          <span className="status-item">
-            Simulation:
-            <b>{running ? "Running" : "Stopped"}</b>
-          </span>
-        </div>
-
-        <button
-          className="stop-button"
-          onClick={() => setRunning(!running)}
-        >
-          {running ? "■ Stop" : "▶️ Start"}
-        </button>
-      </header>
-
-      {/* MAIN */}
-      <main className="main-layout">
-
-        {/* LEFT PANEL */}
-        <aside className="left-panel">
-
-          <MetricCard
-            icon="🚗"
-            title="Total Vehicles"
-            value={vehicles}
-            change="↑ +4"
-            positive
-          />
-
-          <MetricCard
-            icon="🚙"
-            title="Moving Vehicles"
-            value={moving}
-            change="↑ +3"
-            positive
-          />
-
-          <MetricCard
-            icon="🚘"
-            title="Stopped Vehicles"
-            value={stopped}
-            change="↓ -1"
-            negative
-          />
-
-          <MetricCard
-            icon="CO₂"
-            title="Total CO₂ (g)"
-            value={co2}
-            change="↑ +12.6"
-            negative
-          />
-
-          <MetricCard
-            icon="◷"
-            title="Waiting Time (s)"
-            value={waiting}
-            change="↑ +6.3"
-            negative
-          />
-
-          <MetricCard
-            icon="🔥"
-            title="Hotspot Level"
-            value={`${hotspot}%`}
-            change="↑ +5.2"
-            negative
-          />
-
-          <MetricCard
-            icon="◷"
-            title="Simulation Time"
-            value={`${step} s`}
-            small={`Step: ${step}`}
-          />
-
-        </aside>
-
-        {/* CENTER */}
-        <section className="center">
-
-          <CityMap
-            step={step}
-            running={running}
-          />
-
-          <div className="charts-row">
-            <Chart
-              title="CO₂ Emissions (g)"
-              value={co2}
-              type="co2"
-            />
-
-            <Chart
-              title="Waiting Time (s)"
-              value={waiting}
-              type="waiting"
-            />
-
-            <Chart
-              title="Hotspot Level (%)"
-              value={hotspot}
-              type="hotspot"
-            />
-
-            <Chart
-              title="Vehicle Count"
-              value={vehicles}
-              type="vehicles"
-            />
-          </div>
-
-        </section>
-
-        {/* RIGHT PANEL */}
-        <aside className="right-panel">
-
-          <div className="side-card">
-            <h2>Legend</h2>
-
-            <Legend color="cyan" text="Moving Vehicle" />
-            <Legend color="orange" text="Stopped Vehicle" />
-
-            <div className="legend-light">
-              <div className="traffic-light">
-                <span className="red"></span>
-                <span className="yellow"></span>
-                <span className="green"></span>
-              </div>
-              <span>Traffic Light</span>
-            </div>
-
-            <div className="hotspot-legend">
-              <div className="gradient"></div>
-              <span>
-                CO₂ Hotspot
-                <br />
-                (Low → High)
-              </span>
-            </div>
-          </div>
-
-          <div className="side-card map-info">
-            <h2>Map Info</h2>
-
-            <p>
-              Network: <b>3 × 3 Grid</b>
-            </p>
-
-            <p>
-              Junctions: <b>9</b>
-            </p>
-
-            <p>
-              Road Length: <b>100 m (each)</b>
-            </p>
-
-            <p>
-              Area: <b>200 × 100 m</b>
-            </p>
-          </div>
-
-        </aside>
-      </main>
-
-      {/* LIVE CARD */}
-      <div className="live-card">
-        <div className="live-icon">▶️</div>
-        <div>
-          <strong>LIVE</strong>
-          <span>City Digital Twin</span>
-          <small>
-            {running
-              ? "Real-time simulation running..."
-              : "Simulation paused"}
-          </small>
-        </div>
+    <div className="metric">
+      <div className="metric-label">{label}</div>
+      <div className="metric-value">
+        {value}<span className="metric-unit">{unit}</span>
       </div>
-
     </div>
   );
 }
 
-
-/* ---------------- METRIC CARD ---------------- */
-
-function MetricCard({ icon, title, value, change, positive, negative, small }) {
-  return (
-    <div className="metric-card">
-
-      <div className="metric-icon">
-        {icon}
-      </div>
-
-      <div className="metric-content">
-        <div className="metric-title">
-          {title}
-        </div>
-
-        <div className="metric-value">
-          {value}
-        </div>
-
-        {change && (
-          <div
-            className={
-              positive
-                ? "metric-change positive"
-                : negative
-                ? "metric-change negative"
-                : "metric-change"
-            }
-          >
-            {change}
-          </div>
-        )}
-
-        {small && (
-          <div className="metric-small">
-            {small}
-          </div>
-        )}
-      </div>
-
-    </div>
-  );
-}
-
-
-/* ---------------- CITY MAP ---------------- */
-
-function CityMap({ step, running }) {
-  const vehicles = [
-    { x: 4, y: 26, dir: "h", color: "cyan", speed: 0.8 },
-    { x: 31, y: 26, dir: "h", color: "orange", speed: 0.5 },
-    { x: 57, y: 26, dir: "h", color: "cyan", speed: 0.7 },
-    { x: 88, y: 26, dir: "h", color: "red", speed: 0.45 },
-
-    { x: 10, y: 51, dir: "h", color: "orange", speed: 0.6 },
-    { x: 36, y: 51, dir: "h", color: "cyan", speed: 0.9 },
-    { x: 63, y: 51, dir: "h", color: "orange", speed: 0.5 },
-    { x: 91, y: 51, dir: "h", color: "cyan", speed: 0.8 },
-
-    { x: 3, y: 76, dir: "h", color: "cyan", speed: 0.7 },
-    { x: 29, y: 76, dir: "h", color: "orange", speed: 0.45 },
-    { x: 55, y: 76, dir: "h", color: "cyan", speed: 0.8 },
-    { x: 84, y: 76, dir: "h", color: "orange", speed: 0.55 },
-
-    { x: 22, y: 5, dir: "v", color: "cyan", speed: 0.7 },
-    { x: 22, y: 34, dir: "v", color: "orange", speed: 0.4 },
-    { x: 22, y: 60, dir: "v", color: "cyan", speed: 0.8 },
-
-    { x: 50, y: 4, dir: "v", color: "orange", speed: 0.5 },
-    { x: 50, y: 35, dir: "v", color: "cyan", speed: 0.8 },
-    { x: 50, y: 61, dir: "v", color: "orange", speed: 0.4 },
-
-    { x: 78, y: 7, dir: "v", color: "cyan", speed: 0.7 },
-    { x: 78, y: 35, dir: "v", color: "orange", speed: 0.45 },
-    { x: 78, y: 61, dir: "v", color: "cyan", speed: 0.8 },
-  ];
-
-  return (
-    <div className="city-map">
-
-      {/* BACKGROUND CITY BLOCKS */}
-      <div className="city-background">
-
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((block) => (
-          <div className={`city-block block-${block}`} key={block}>
-            <div className="building"></div>
-            <div className="building small-building"></div>
-            <div className="tree tree1"></div>
-            <div className="tree tree2"></div>
-            <div className="tree tree3"></div>
-          </div>
-        ))}
-
-      </div>
-
-      {/* CO2 HOTSPOTS */}
-      <div className="hotspot h1"></div>
-      <div className="hotspot h2"></div>
-      <div className="hotspot h3"></div>
-      <div className="hotspot h4"></div>
-
-      {/* ROADS */}
-      {roads.map((road, i) => (
-        <div
-          key={i}
-          className="road"
-          style={{
-            left: `${road.x}%`,
-            top: `${road.y}%`,
-            width: `${road.w}%`,
-            height: `${road.h}%`,
-          }}
-        >
-          <div className="road-line"></div>
-        </div>
-      ))}
-
-      {/* CROSSINGS */}
-      {junctions.map(([x, y], i) => (
-        <div
-          key={i}
-          className="crossing"
-          style={{
-            left: `${x}%`,
-            top: `${y}%`,
-          }}
-        ></div>
-      ))}
-
-      {/* TRAFFIC LIGHTS */}
-      {junctions.map(([x, y], i) => (
-        <div
-          key={i}
-          className={`map-light light-${i}`}
-          style={{
-            left: `${x}%`,
-            top: `${y}%`,
-          }}
-        >
-          <span className="light-red"></span>
-          <span className="light-yellow"></span>
-          <span className="light-green"></span>
-        </div>
-      ))}
-
-      {/* MOVING VEHICLES */}
-      {vehicles.map((vehicle, i) => (
-        <div
-          key={i}
-          className={`vehicle vehicle-${vehicle.color}`}
-          style={{
-            left: `${vehicle.x}%`,
-            top: `${vehicle.y}%`,
-            transform:
-              vehicle.dir === "v"
-                ? "rotate(90deg)"
-                : "rotate(0deg)",
-            animationDuration: running
-              ? `${1.5 / vehicle.speed}s`
-              : "0s",
-          }}
-        >
-          🚗
-        </div>
-      ))}
-
-      {/* MAP LABEL */}
-      <div className="map-label">
-        LIVE TRAFFIC
-      </div>
-
-    </div>
-  );
-}
-
-
-/* ---------------- LEGEND ---------------- */
-
-function Legend({ color, text }) {
-  return (
-    <div className="legend-row">
-      <span className={`legend-dot ${color}`}></span>
-      <span>{text}</span>
-    </div>
-  );
-}
-
-
-/* ---------------- CHART ---------------- */
-
-function Chart({ title, value, type }) {
-
-  const points = {
-    co2: "0,58 15,54 30,48 45,51 60,42 75,47 90,34 105,40 120,28 135,31 150,18 165,25 180,16 195,22 210,12",
-    waiting: "0,40 15,38 30,43 45,35 60,48 75,44 90,51 105,40 120,46 135,37 150,45 165,30 180,36 195,27 210,32",
-    hotspot: "0,49 15,43 30,45 45,34 60,38 75,29 90,40 105,36 120,42 135,34 150,39 165,28 180,31 195,23 210,27",
-    vehicles: "0,54 15,51 30,48 45,42 60,45 75,35 90,40 105,32 120,37 135,25 150,29 165,21 180,26 195,18 210,20",
+function CityMap({ data }) {
+  const bounds = data.bounds || {
+    minX: 0, minY: 0, maxX: 200, maxY: 200,
   };
 
+  const width = Math.max(bounds.maxX - bounds.minX, 1);
+  const height = Math.max(bounds.maxY - bounds.minY, 1);
+
+  const point = (x, y) => ({
+    x: 30 + ((x - bounds.minX) / width) * 940,
+    y: 30 + ((bounds.maxY - y) / height) * 540,
+  });
+
   return (
-    <div className="chart-card">
+    <svg
+      className="city-map"
+      viewBox="0 0 1000 600"
+      role="img"
+      aria-label="Live SUMO road network with moving vehicles and traffic lights"
+    >
+      <rect width="1000" height="600" fill="#101b29" />
 
-      <div className="chart-title">
-        {title}
-      </div>
+      {data.roads?.map((road) => {
+        const points = road.points.map(([x, y]) => {
+          const p = point(x, y);
+          return `${p.x},${p.y}`;
+        }).join(" ");
 
-      <div className="chart-value">
-        {typeof value === "number" ? value.toFixed(1) : value}
-      </div>
+        return (
+          <g key={road.id}>
+            <polyline
+              points={points}
+              fill="none"
+              stroke="#435267"
+              strokeWidth="13"
+              strokeLinejoin="round"
+            />
+            <polyline
+              points={points}
+              fill="none"
+              stroke="#a5b4c5"
+              strokeWidth="1"
+              strokeDasharray="5 7"
+              opacity="0.5"
+            />
+          </g>
+        );
+      })}
 
-      <svg
-        className="chart"
-        viewBox="0 0 210 65"
-        preserveAspectRatio="none"
-      >
+      {data.signals?.map((signal) => {
+        const p = point(signal.x, signal.y);
+        const chars = [...(signal.state || "r")];
+        const green = chars.some((c) => c === "G" || c === "g");
+        const yellow = !green && chars.some(
+          (c) => c === "y" || c === "Y"
+        );
+        const color = green ? "#35e58b" : yellow ? "#facc15" : "#fb5555";
 
-        <line x1="0" y1="60" x2="210" y2="60" className="grid-line" />
-        <line x1="0" y1="40" x2="210" y2="40" className="grid-line" />
-        <line x1="0" y1="20" x2="210" y2="20" className="grid-line" />
+        return (
+          <g key={signal.id}>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r="11"
+              fill="#07111c"
+              stroke={color}
+              strokeWidth="3"
+            />
+            <circle cx={p.x} cy={p.y} r="4" fill={color} />
+            <text
+              x={p.x + 13}
+              y={p.y - 12}
+              fontSize="12"
+              fill="#ffffff"
+            >
+              {signal.id}
+            </text>
+          </g>
+        );
+      })}
 
-        <polyline
-          points={points[type]}
-          className={`chart-line ${type}`}
-          fill="none"
-        />
+      {data.vehicles?.map((vehicle) => {
+        const p = point(vehicle.x, vehicle.y);
 
-      </svg>
-
-    </div>
+        return (
+          <g key={vehicle.id}>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r="7"
+              fill={vehicle.speed > 0.1 ? "#53c8ff" : "#ffad66"}
+              stroke="#ffffff"
+              strokeWidth="1"
+            />
+            <title>
+              {vehicle.id} — {vehicle.speed} m/s — CO₂ {vehicle.co2} mg/s
+            </title>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
-export default App;
+export default function App() {
+  const [data, setData] = useState({
+    status: "connecting",
+    time: 0,
+    vehicle_count: 0,
+    moving_vehicles: 0,
+    stopped_vehicles: 0,
+    total_co2: 0,
+    co2_rate: 0,
+    waiting_time: 0,
+    average_speed: 0,
+    vehicles: [],
+    signals: [],
+    roads: [],
+    bounds: null,
+    error: null,
+  });
+
+  const [connection, setConnection] = useState("Connecting");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let socket;
+    let retry;
+    let cancelled = false;
+
+    function connect() {
+      if (cancelled) return;
+
+      socket = new WebSocket(WS);
+
+      socket.onopen = () => setConnection("Connected");
+
+      socket.onmessage = (event) => {
+        try {
+          setData(JSON.parse(event.data));
+        } catch {
+          // Ignore invalid WebSocket messages.
+        }
+      };
+
+      socket.onerror = () => setConnection("Connection error");
+
+      socket.onclose = () => {
+        setConnection("Disconnected");
+        if (!cancelled) retry = setTimeout(connect, 1500);
+      };
+    }
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    };
+  }, []);
+
+  const control = useCallback(async (action) => {
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/simulation/${action}`, {
+        method: "POST",
+        headers:{Accept: "application/json"},
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.detail || "Simulation request failed");
+      }
+
+      setMessage(result.message || `Simulation ${action} requested`);
+    } catch (error) {
+      setMessage(`Error: ${error.message}. Check that the backend is running.`);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const running = data.status === "running" || data.status === "starting";
+
+  return (
+    <main className="dashboard">
+      <header className="topbar">
+        <div>
+          <div className="eyebrow">URBAN DIGITAL TWIN</div>
+          <h1>EcoTwin</h1>
+          <p>Reinforcement Learning for Urban Carbon Dispersal</p>
+        </div>
+        <div className="connection">
+          <span className={connection === "Connected" ? "dot online" : "dot"} />
+          WebSocket: {connection}
+        </div>
+      </header>
+
+      <section className="controls">
+        <div>
+          <h2>Live City Simulation</h2>
+          <span className="subtle">
+            SUMO + TraCI · {data.status}
+          </span>
+        </div>
+        <div className="button-row">
+          <button
+            className="start-button"
+            disabled={busy || running}
+            onClick={() => control("start")}
+          >
+            ▶️ Start Simulation
+          </button>
+          <button
+            className="stop-button"
+            disabled={busy || data.status === "stopped"}
+            onClick={() => control("stop")}
+          >
+            ■ Stop Simulation
+          </button>
+        </div>
+      </section>
+
+      {message && <p className="message">{message}</p>}
+      {data.error && <p className="error">{data.error}</p>}
+
+      <section className="metrics">
+        <Metric label="Simulation Time" value={Number(data.time || 0).toFixed(0)} unit=" s" />
+        <Metric label="Vehicles" value={data.vehicle_count} />
+        <Metric label="Moving" value={data.moving_vehicles} />
+        <Metric label="Stopped" value={data.stopped_vehicles} />
+        <Metric label="CO₂ Rate" value={Number(data.co2_rate || 0).toFixed(3)} unit=" g/s" />
+        <Metric label="Total CO₂" value={Number(data.total_co2 || 0).toFixed(2)} unit=" g" />
+        <Metric label="Waiting Time" value={Number(data.waiting_time || 0).toFixed(1)} unit=" s" />
+        <Metric label="Average Speed" value={Number(data.average_speed || 0).toFixed(2)} unit=" m/s" />
+      </section>
+
+      <section className="panel map-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Live Traffic Network</h2>
+            <p>Actual vehicle coordinates and SUMO traffic signals</p>
+          </div>
+          <span className="live-label">
+            {running ? "● LIVE" : "● STANDBY"}
+          </span>
+        </div>
+
+        <CityMap data={data} />
+
+        <div className="legend">
+          <span><i className="blue" /> Moving vehicle</span>
+          <span><i className="orange" /> Stopped vehicle</span>
+          <span><i className="green" /> Green signal</span>
+          <span><i className="red" /> Red signal</span>
+        </div>
+      </section>
+
+      <section className="bottom-grid">
+        <div className="panel">
+          <h2>CO₂ Emissions</h2>
+          <div className="big-number">{Number(data.co2_rate || 0).toFixed(3)} <small>g/s</small></div>
+          <p className="subtle">Current emission rate from vehicles in SUMO</p>
+          <div className="bar-track">
+            <div
+              className="bar-fill"
+              style={{
+                width: `${Math.min(100, Number(data.co2_rate || 0) * 2)}%`,
+              }}
+            />
+          </div>
+          <p>Total simulated emissions: {Number(data.total_co2 || 0).toFixed(2)} g</p>
+        </div>
+
+        <div className="panel">
+          <h2>Traffic Signals</h2>
+          {data.signals?.length ? (
+            <div className="signal-list">
+              {data.signals.map((signal) => {
+                const chars = [...(signal.state || "r")];
+                const color = chars.some((c) => c === "G" || c === "g")
+                  ? "green"
+                  : chars.some((c) => c === "y" || c === "Y")
+                    ? "yellow" : "red";
+
+                return (
+                  <div className="signal-row" key={signal.id}>
+                    <span>{signal.id}</span>
+                    <span className={`signal-state ${color}`}>
+                      {color.toUpperCase()}
+                    </span>
+                    <span className="subtle">Phase {signal.phase}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="subtle">Start the simulation to load signal states.</p>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

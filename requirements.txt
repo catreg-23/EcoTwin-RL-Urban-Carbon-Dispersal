@@ -1,10 +1,4 @@
 fastapi
-uvicorn
-websockets
+uvicorn[standard]
 traci
-gymnasium
-numpy
-pandas
-matplotlib
-stable-baselines3
-torch
+sumolib

@@ -1,171 +1,93 @@
-from __future__ import annotations
-
-import argparse
-import statistics
-
-from backend.environment.sumo_environment import EcoTwinEnv
-from backend.rl.config import env_config
+import os
+import sys
+import subprocess
+from pathlib import Path
 
 
-def run_episode(env: EcoTwinEnv, policy_fn, max_steps: int) -> dict:
-    obs, _ = env.reset()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-    total_wait = []
-    total_hotspot = []
-    total_co2 = []
-    total_reward = 0.0
-
-    for step in range(max_steps):
-        action = policy_fn(env, obs, step)
-
-        obs, reward, terminated, truncated, info = env.step(action)
-
-        total_reward += reward
-        total_wait.append(info["mean_wait_time"])
-        total_hotspot.append(info["hotspot_penalty"])
-        total_co2.append(info["total_co2"])
-
-        if terminated or truncated:
-            break
-
-    return {
-        "total_reward": total_reward,
-        "avg_wait_time": (
-            statistics.mean(total_wait) if total_wait else 0.0
-        ),
-        "avg_hotspot_penalty": (
-            statistics.mean(total_hotspot)
-            if total_hotspot
-            else 0.0
-        ),
-        "final_total_co2": (
-            total_co2[-1] if total_co2 else 0.0
-        ),
-    }
+SUMO_CONFIG = (
+    PROJECT_ROOT
+    / "sumo"
+    / "config"
+    / "ecotwin.sumocfg"
+)
 
 
-def static_policy(env, obs, step):
-    """Baseline: traffic lights never change phase."""
-    return [0] * env.n_lights
+def find_sumo():
 
+    sumo_home = os.environ.get("SUMO_HOME")
 
-def cycling_policy(env, obs, step):
-    """Baseline: naive round-robin phase rotation."""
-    return [
-        (step + i) % env.n_phases_per_light
-        for i in range(env.n_lights)
+    if sumo_home:
+
+        sumo_bin = (
+            Path(sumo_home)
+            / "bin"
+            / "sumo.exe"
+        )
+
+        if sumo_bin.exists():
+            return str(sumo_bin)
+
+    possible_paths = [
+        Path("C:/Program Files (x86)/Eclipse/Sumo/bin/sumo.exe"),
+        Path("C:/Program Files/Eclipse/Sumo/bin/sumo.exe"),
     ]
 
+    for path in possible_paths:
 
-def make_trained_policy_fn(checkpoint_path: str):
-    """Load an RLlib PPO checkpoint."""
+        if path.exists():
+            return str(path)
 
-    from ray.rllib.algorithms.algorithm import Algorithm
-
-    algo = Algorithm.from_checkpoint(checkpoint_path)
-
-    def policy_fn(env, obs, step):
-        return algo.compute_single_action(obs)
-
-    return policy_fn
+    return "sumo"
 
 
-def main():
-    parser = argparse.ArgumentParser()
+def run_baseline():
 
-    parser.add_argument(
-        "--checkpoint",
-        type=str,
-        default=None,
-        help=(
-            "Path to an RLlib checkpoint directory. "
-            "If omitted, only baseline policies run."
-        ),
+    if not SUMO_CONFIG.exists():
+
+        raise FileNotFoundError(
+            f"SUMO configuration not found:\n{SUMO_CONFIG}"
+        )
+
+    sumo = find_sumo()
+
+    command = [
+        sumo,
+        "-c",
+        str(SUMO_CONFIG),
+        "--seed",
+        "42",
+    ]
+
+    print("\n===== Starting EcoTwin Baseline =====")
+
+    print("SUMO command:")
+    print(" ".join(command))
+
+    process = subprocess.run(
+        command,
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True
     )
 
-    parser.add_argument(
-        "--episodes",
-        type=int,
-        default=3,
-    )
+    if process.returncode != 0:
 
-    parser.add_argument(
-        "--max-steps",
-        type=int,
-        default=500,
-    )
+        print("\nSUMO ERROR:")
+        print(process.stderr)
 
-    args = parser.parse_args()
-
-    policies = {
-        "static (never switch)": static_policy,
-        "round-robin cycling": cycling_policy,
-    }
-
-    if args.checkpoint:
-        policies["trained PPO agent"] = (
-            make_trained_policy_fn(args.checkpoint)
+        raise RuntimeError(
+            "SUMO baseline simulation failed."
         )
 
-    print(
-        f"{'Policy':<28} "
-        f"{'Avg Reward':>12} "
-        f"{'Avg Wait(s)':>12} "
-        f"{'Avg Hotspot':>14} "
-        f"{'Final CO2':>12}"
-    )
+    print("\nBaseline simulation completed.")
 
-    print("-" * 82)
+    if process.stdout:
+        print(process.stdout)
 
-    for name, policy_fn in policies.items():
-
-        env = EcoTwinEnv(
-            sumocfg_path=env_config.sumocfg_path,
-            max_steps=args.max_steps,
-            w_wait=env_config.w_wait,
-            w_hotspot=env_config.w_hotspot,
-            w_total_co2=env_config.w_total_co2,
-        )
-
-        episode_results = [
-            run_episode(
-                env,
-                policy_fn,
-                args.max_steps,
-            )
-            for _ in range(args.episodes)
-        ]
-
-        env.close()
-
-        avg_reward = statistics.mean(
-            r["total_reward"]
-            for r in episode_results
-        )
-
-        avg_wait = statistics.mean(
-            r["avg_wait_time"]
-            for r in episode_results
-        )
-
-        avg_hotspot = statistics.mean(
-            r["avg_hotspot_penalty"]
-            for r in episode_results
-        )
-
-        avg_co2 = statistics.mean(
-            r["final_total_co2"]
-            for r in episode_results
-        )
-
-        print(
-            f"{name:<28} "
-            f"{avg_reward:>12.2f} "
-            f"{avg_wait:>12.2f} "
-            f"{avg_hotspot:>14.2f} "
-            f"{avg_co2:>12.1f}"
-        )
+    return True
 
 
 if __name__ == "__main__":
-    main()
+    run_baseline()

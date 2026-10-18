@@ -1,48 +1,57 @@
-"""
-State broadcasting service for the EcoTwin RL Urban Carbon Dispersal project.
-"""
-
-from typing import Any, Dict, List
+import asyncio
+import json
 
 
 class StateBroadcaster:
-    """Manages subscribers and broadcasts simulation states."""
 
-    def _init_(self) -> None:
-        self._subscribers: List[Any] = []
+    def __init__(self):
 
-    def subscribe(self, subscriber: Any) -> None:
-        """Add a subscriber if it is not already registered."""
-        if subscriber not in self._subscribers:
-            self._subscribers.append(subscriber)
+        self.connections = set()
 
-    def unsubscribe(self, subscriber: Any) -> None:
-        """Remove a subscriber."""
-        if subscriber in self._subscribers:
-            self._subscribers.remove(subscriber)
+    async def connect(self, websocket):
 
-    async def broadcast(self, state: Dict[str, Any]) -> None:
-        """Send a state update to all subscribers."""
+        await websocket.accept()
+
+        self.connections.add(
+            websocket
+        )
+
+    def disconnect(self, websocket):
+
+        self.connections.discard(
+            websocket
+        )
+
+    async def broadcast(self, state):
+
+        if not self.connections:
+            return
+
+        message = json.dumps(
+            state
+        )
+
         disconnected = []
 
-        for subscriber in self._subscribers:
+        for websocket in self.connections:
+
             try:
-                await subscriber.send_json(
-                    {
-                        "type": "state",
-                        "data": state,
-                    }
+
+                await websocket.send_text(
+                    message
                 )
+
             except Exception:
-                disconnected.append(subscriber)
 
-        for subscriber in disconnected:
-            self.unsubscribe(subscriber)
+                disconnected.append(
+                    websocket
+                )
 
-    @property
-    def subscriber_count(self) -> int:
-        """Return the number of active subscribers."""
-        return len(self._subscribers)
+        for websocket in disconnected:
+
+            self.disconnect(
+                websocket
+            )
 
 
-state_broadcaster = StateBroadcaster()
+broadcaster = StateBroadcaster()
